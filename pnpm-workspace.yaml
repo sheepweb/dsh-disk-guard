@@ -1,0 +1,10 @@
+packages:
+  - .
+
+# koffi's native build is not needed for building or testing this plugin.
+allowBuilds:
+  koffi: false
+
+# Keep vitest's vite on a release old enough for pnpm's default release-age gate.
+overrides:
+  vite: 8.2.2
