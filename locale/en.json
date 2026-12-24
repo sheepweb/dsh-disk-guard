@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Disk guard",
+    "description": "Give the agent five disk rules and enforce them: scratch files stay in the project Temp, off-limits writes are refused, and deletions go to the trash. Optional bundle, switched off by default."
+  }
+}

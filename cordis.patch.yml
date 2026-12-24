@@ -1,0 +1,6 @@
+# Disk hygiene guard: project Temp discipline, write/delete interception, the
+# scratch/sweep/health tools, and the disk-guard skill. Shipped profiles do not
+# select this bundle; the Config schema supplies every default.
+- insert:
+    - id: disk-guard
+      name: '@deepseek-ai/dsh-disk-guard'
