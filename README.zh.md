@@ -25,14 +25,7 @@
 dsh plugin add github:sheepweb/dsh-disk-guard
 ```
 
-pnpm 默认不允许执行 git 依赖的构建脚本。首次安装会停下并打印确切的 key，把它加进该 profile 的 `pnpm-workspace.yaml` 的 `allowBuilds` 下，再执行一次上面的命令：
-
-```yaml
-allowBuilds:
-  '@deepseek-ai/dsh-disk-guard@https://codeload.github.com/sheepweb/dsh-disk-guard/tar.gz/<commit>': true
-```
-
-key 里带 commit，所以照抄 pnpm 打印的那一条。`prepare` 脚本会从 `src` 构建出 `lib/index.js`。
+仓库随源码一起提交了构建好的 `lib/index.js`，所以安装过程不执行构建脚本，也不需要 pnpm 的 `allowBuilds` 授权。
 
 ### 手动 profile patch
 
@@ -121,6 +114,8 @@ pnpm test
 pnpm run build
 pnpm run check:dsh-versions   # 官方 0.3.0-rc.4、0.3.0-rc.5、0.4.0-alpha.1
 ```
+
+`lib/` 是提交进仓库的构建产物，这样 git 安装无需构建步骤。改完 `src/` 后跑 `pnpm run build`，并把 `lib/` 与源码一起提交。
 
 插件入口是 [`src/index.ts`](src/index.ts)，只导出 `name`、`inject`、`Config` 与 `apply`。`apply` 里注册的一切都挂在插件 fiber 上，重载时自动撤销。
 

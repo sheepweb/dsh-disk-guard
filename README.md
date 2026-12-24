@@ -25,14 +25,7 @@ Open **Settings → Plugins**, find **Disk Guard**, and turn it on. DSHU ships t
 dsh plugin add github:sheepweb/dsh-disk-guard
 ```
 
-pnpm refuses to run build scripts of git-hosted packages until they are allowed. The first install stops and prints the exact key; add it under `allowBuilds` in the profile's `pnpm-workspace.yaml`, then run the command again:
-
-```yaml
-allowBuilds:
-  '@deepseek-ai/dsh-disk-guard@https://codeload.github.com/sheepweb/dsh-disk-guard/tar.gz/<commit>': true
-```
-
-The key names a commit, so copy the one pnpm prints. The `prepare` script builds `lib/index.js` from `src`.
+The repository ships the built `lib/index.js` alongside `src`, so the install runs no build script and needs no pnpm `allowBuilds` permission.
 
 ### Manual profile patch
 
@@ -121,6 +114,8 @@ pnpm test
 pnpm run build
 pnpm run check:dsh-versions   # official 0.3.0-rc.4, 0.3.0-rc.5, 0.4.0-alpha.1
 ```
+
+`lib/` is committed so that git installs need no build step. After changing `src/`, run `pnpm run build` and commit `lib/` together with the source.
 
 The plugin entry is [`src/index.ts`](src/index.ts); it exports only `name`, `inject`, `Config`, and `apply`. Everything registered in `apply` lives on the plugin fiber and disappears on reload.
 
