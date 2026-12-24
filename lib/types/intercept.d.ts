@@ -13,6 +13,8 @@ interface GuardRun {
     config: Config;
     projectRoot: string | null;
     remote: boolean;
+    /** Remote working directory reported by the environment target, when it names one. */
+    remoteRoot: string | null;
     /** The calling session's latest user text, used for explicit-user mentions. */
     promptText: string | undefined;
 }

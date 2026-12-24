@@ -6,6 +6,7 @@
  */
 
 import { spawn } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -14,6 +15,8 @@ import { exists, homeDir, humanSize, measure, resolvePath } from './paths.ts'
 
 const POWERSHELL_TIMEOUT_MS = 60_000
 const MAX_NAME_TRIES = 1_000
+/** Milliseconds between the Windows FILETIME epoch (1601-01-01) and the Unix epoch. */
+const FILETIME_EPOCH_OFFSET_MS = 11_644_473_600_000
 
 /**
  * PowerShell snippet that sends each path in `$env:DSH_GUARD_TRASH_PATHS`
@@ -214,6 +217,115 @@ function writeTrashInfo(infoDir: string, name: string, target: string): void {
 }
 
 /**
+ * Build the `$I` metadata record that makes a `$R` entry restorable from the
+ * Windows Recycle Bin: version 2 header, original size, deletion FILETIME, and
+ * the original absolute path as UTF-16LE.
+ * @param originalPath - absolute path the entry came from.
+ * @param size - original size in bytes; zero for directories.
+ * @param deletedAt - deletion time in epoch milliseconds.
+ * @returns the `$I` file content.
+ */
+export function recycleBinRecord(originalPath: string, size: number, deletedAt: number): Buffer {
+  const header = Buffer.alloc(24)
+  header.writeBigUInt64LE(2n, 0)
+  header.writeBigUInt64LE(BigInt(Math.max(0, Math.trunc(size))), 8)
+  header.writeBigUInt64LE(BigInt(deletedAt + FILETIME_EPOCH_OFFSET_MS) * 10_000n, 16)
+  return Buffer.concat([header, Buffer.from(`${originalPath}\0`, 'utf16le')])
+}
+
+/**
+ * Read the current user's security identifier, which names the per-user
+ * Recycle Bin directory on each drive.
+ * @returns the SID, or null when `whoami` cannot report it.
+ */
+async function windowsSid(): Promise<string | null> {
+  const result = await run('whoami.exe', ['/user', '/fo', 'csv', '/nh'], { timeout: 10_000 })
+  if (!result.ok) return null
+  const match = /"(S-\d-(?:\d+-)+\d+)"/.exec(result.stdout)
+  return match?.[1] ?? null
+}
+
+/**
+ * Write the `$I` record and move the path to its `$R` partner inside the
+ * drive's Recycle Bin. This is the same layout the Explorer uses, so the entry
+ * is restorable without PowerShell or the VisualBasic file API.
+ * @param target - absolute path on the drive.
+ * @param binDir - the user's Recycle Bin directory on that drive.
+ * @returns the destination, or an error text.
+ */
+function moveToRecycleBin(target: string, binDir: string): { ok: true; destination: string } | { ok: false; error: string } {
+  let stat: fs.Stats
+  try {
+    stat = fs.lstatSync(target)
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) }
+  }
+  const size = stat.isFile() ? stat.size : 0
+  for (let attempt = 0; attempt < MAX_NAME_TRIES; attempt += 1) {
+    const id = randomBytes(4).toString('hex').toUpperCase()
+    const info = path.join(binDir, `$I${id}`)
+    const data = path.join(binDir, `$R${id}`)
+    if (!vacant(info) || !vacant(data)) continue
+    try {
+      fs.writeFileSync(info, recycleBinRecord(target, size, Date.now()), { flag: 'wx' })
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+    try {
+      fs.renameSync(target, data)
+      return { ok: true, destination: data }
+    } catch (error) {
+      try {
+        fs.unlinkSync(info)
+      } catch (cleanup) {
+        void cleanup // the orphan record only confuses the Recycle Bin listing
+      }
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  }
+  return { ok: false, error: 'no free Recycle Bin name' }
+}
+
+/**
+ * Send paths to the Windows Recycle Bin without PowerShell, by writing the
+ * `$I` metadata record and moving the path to its `$R` partner.
+ * @param targets - absolute paths.
+ * @returns one result per target.
+ */
+async function windowsTrashNative(targets: readonly string[]): Promise<TrashResult[]> {
+  const sid = await windowsSid()
+  if (sid === null) {
+    return targets.map(target => ({ path: target, ok: false, method: 'recycle-bin', destination: '', error: 'user SID unavailable', size: 0 }))
+  }
+  const bins = new Map<string, string | null>()
+  const binFor = (target: string): string | null => {
+    const root = path.parse(target).root
+    if (root === '' || root === path.sep) return null
+    if (!bins.has(root)) {
+      const candidate = path.join(root, '$Recycle.Bin', sid)
+      try {
+        fs.accessSync(candidate, fs.constants.W_OK)
+        bins.set(root, candidate)
+      } catch (error) {
+        void error // no accessible Recycle Bin on this drive
+        bins.set(root, null)
+      }
+    }
+    return bins.get(root) ?? null
+  }
+  return targets.map((target) => {
+    const binDir = binFor(target)
+    if (binDir === null) {
+      return { path: target, ok: false, method: 'recycle-bin', destination: '', error: 'no Recycle Bin on this drive', size: 0 }
+    }
+    const moved = moveToRecycleBin(target, binDir)
+    return moved.ok
+      ? { path: target, ok: true, method: 'recycle-bin', destination: moved.destination, error: '', size: 0 }
+      : { path: target, ok: false, method: 'recycle-bin', destination: '', error: moved.error, size: 0 }
+  })
+}
+
+/**
  * Send paths to the Windows Recycle Bin through the VisualBasic file API.
  * @param targets - absolute paths.
  * @returns one result per target.
@@ -326,8 +438,15 @@ export async function toTrash(targets: readonly string[], options: TrashOptions 
   if (live.length === 0) return missing
 
   let handled: TrashResult[]
-  if (platform === 'win32') handled = await windowsTrash(live)
-  else if (platform === 'darwin') handled = macTrash(live)
+  if (platform === 'win32') {
+    handled = await windowsTrash(live)
+    const refused = handled.filter(item => !item.ok).map(item => item.path)
+    if (refused.length > 0) {
+      const native = await windowsTrashNative(refused)
+      const byPath = new Map(native.map(item => [item.path, item]))
+      handled = handled.map(item => byPath.get(item.path) ?? item)
+    }
+  } else if (platform === 'darwin') handled = macTrash(live)
   else if (platform === 'linux') handled = await linuxTrash(live)
   else {
     handled = live.map(target => ({ path: target, ok: false, method: 'unsupported', destination: '', error: 'unsupported platform', size: 0 }))
@@ -351,6 +470,66 @@ export async function trashUsage(rootOverride?: string): Promise<{ root: string;
   const root = fallbackTrashRoot(rootOverride)
   const measured = await measure(root, { deadline: Date.now() + 3_000 })
   return { root, bytes: measured.bytes, text: humanSize(measured.bytes) }
+}
+
+/** Outcome of pruning expired fallback-trash batches. */
+export interface TrashPruneResult {
+  /** Number of batch directories removed. */
+  batches: number
+  /** Bytes freed by the removal. */
+  bytes: number
+  /** Human-readable freed size. */
+  freed: string
+}
+
+/**
+ * Remove fallback-trash batches older than the retention window. Only the
+ * plugin's own `YYYYMMDD-HHMMSS` batch directories under the fallback trash
+ * root are considered; the system Recycle Bin and the XDG trash are never touched.
+ * @param rootOverride - configured `trashDir`, when set.
+ * @param retentionDays - days to keep a batch; zero or less disables pruning.
+ * @param now - current epoch milliseconds.
+ * @returns how many batches and bytes were freed.
+ */
+export async function pruneFallbackTrash(
+  rootOverride: string | undefined,
+  retentionDays: number,
+  now: number = Date.now(),
+): Promise<TrashPruneResult> {
+  if (!(retentionDays > 0)) return { batches: 0, bytes: 0, freed: humanSize(0) }
+  const root = fallbackTrashRoot(rootOverride)
+  let entries: fs.Dirent[]
+  try {
+    entries = fs.readdirSync(root, { withFileTypes: true })
+  } catch (error) {
+    void error // no fallback trash yet
+    return { batches: 0, bytes: 0, freed: humanSize(0) }
+  }
+  const cutoff = now - retentionDays * 86_400_000
+  let batches = 0
+  let bytes = 0
+  for (const entry of entries) {
+    if (!entry.isDirectory() || !/^\d{8}-\d{6}$/.test(entry.name)) continue
+    const dir = path.join(root, entry.name)
+    let stat: fs.Stats
+    try {
+      stat = fs.statSync(dir)
+    } catch (error) {
+      void error // removed concurrently
+      continue
+    }
+    if (stat.mtimeMs > cutoff) continue
+    const measured = await measure(dir, { deadline: Date.now() + 2_000 })
+    try {
+      fs.rmSync(dir, { recursive: true, force: true })
+    } catch (error) {
+      void error // a locked entry stays for the next run
+      continue
+    }
+    batches += 1
+    bytes += measured.bytes
+  }
+  return { batches, bytes, freed: humanSize(bytes) }
 }
 
 /** The platform identifier this process runs on. */

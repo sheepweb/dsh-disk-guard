@@ -13,6 +13,8 @@ const WRAPPER_VALUE_FLAGS: ReadonlySet<string> = new Set(['-u', '-g', '-C', '--c
 const COPY_MOVE_COMMANDS: ReadonlySet<string> = new Set(['cp', 'mv', 'copy', 'move', 'copy-item', 'move-item', 'ln', 'install'])
 const CREATE_COMMANDS: ReadonlySet<string> = new Set(['touch', 'mkdir'])
 const PS_WRITE_COMMANDS: ReadonlySet<string> = new Set(['new-item', 'out-file', 'set-content', 'add-content'])
+const SHELL_COMMANDS: ReadonlySet<string> = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish', 'pwsh', 'powershell', 'cmd'])
+const PS_TEE_COMMANDS: ReadonlySet<string> = new Set(['tee-object'])
 const NULL_SINKS: ReadonlySet<string> = new Set(['/dev/null', '/dev/stdout', '/dev/stderr', '/dev/tty', 'nul', '$null', 'con', 'con:', 'nul:'])
 
 const PATCH_FILE = /^\*\*\* (?:Add|Update|Delete) File: (.+?)\s*$/gm
@@ -197,6 +199,26 @@ function commandBaseName(word: string): string {
 }
 
 /**
+ * Read the inline command string of a shell invocation (`sh -c "…"`,
+ * `cmd /c "…"`, `pwsh -Command "…"`).
+ * @param cmd - lowercased shell command name.
+ * @param args - words after the shell name.
+ * @returns the inline command text, or null when the shell runs a script file.
+ */
+function inlineShellCommand(cmd: string, args: readonly WordToken[]): string | null {
+  const flags: ReadonlySet<string> = cmd === 'cmd'
+    ? new Set(['/c', '/k'])
+    : new Set(['-c', '-command', '--command'])
+  for (let index = 0; index < args.length; index += 1) {
+    const word = args[index]?.value ?? ''
+    if (!flags.has(word.toLowerCase())) continue
+    const value = args[index + 1]?.value ?? ''
+    return value.trim() === '' ? null : value
+  }
+  return null
+}
+
+/**
  * Drop leading wrappers (`sudo`, `env`, `nohup`, …) and variable assignments.
  * @param words - word tokens of a segment.
  * @returns the command words.
@@ -297,6 +319,73 @@ export function shellTargets(command: string): string[] {
 
     if (cmd === 'tee') {
       for (const target of collectPositional(args, new Set())) push(target)
+      continue
+    }
+
+    if (SHELL_COMMANDS.has(cmd)) {
+      const inner = inlineShellCommand(cmd, args)
+      if (inner !== null) {
+        for (const target of shellTargets(inner)) push(target)
+      }
+      continue
+    }
+
+    if (PS_TEE_COMMANDS.has(cmd)) {
+      let explicit = false
+      for (let i = 0; i < args.length; i += 1) {
+        const lower = (args[i]?.value ?? '').toLowerCase()
+        if ((lower === '-filepath' || lower === '-path' || lower === '-literalpath') && args[i + 1] !== undefined) {
+          i += 1
+          push(args[i]?.value ?? '')
+          explicit = true
+        }
+      }
+      if (!explicit) {
+        const first = collectPositional(args, new Set(['-inputobject', '-encoding']))[0]
+        if (first !== undefined) push(first)
+      }
+      continue
+    }
+
+    if (cmd === 'unzip') {
+      for (let i = 0; i < args.length; i += 1) {
+        if (args[i]?.value === '-d' && args[i + 1] !== undefined) {
+          i += 1
+          push(args[i]?.value ?? '')
+        }
+      }
+      continue
+    }
+
+    if (cmd === 'tar') {
+      for (let i = 0; i < args.length; i += 1) {
+        const val = args[i]?.value ?? ''
+        if ((val === '-C' || val === '--directory') && args[i + 1] !== undefined) {
+          i += 1
+          push(args[i]?.value ?? '')
+        } else if (val.startsWith('--directory=')) {
+          push(val.slice('--directory='.length))
+        }
+      }
+      continue
+    }
+
+    if (cmd === 'git') {
+      if ((args[0]?.value ?? '').toLowerCase() === 'clone') {
+        const positional = collectPositional(args.slice(1), new Set([
+          '-b', '--branch', '--depth', '--origin', '-o', '--config', '-c', '--reference',
+          '--separate-git-dir', '--filter', '--template', '-j', '--jobs',
+        ]))
+        const dest = positional[1]
+        if (dest !== undefined) push(dest)
+      }
+      continue
+    }
+
+    if (cmd === 'robocopy' || cmd === 'xcopy') {
+      const positional = args.map(item => item.value).filter(value => !value.startsWith('/') && !value.startsWith('-'))
+      const dest = positional[1]
+      if (dest !== undefined) push(dest)
       continue
     }
 

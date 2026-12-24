@@ -12,7 +12,7 @@ import z from '@deepseek-ai/schemastery'
 import type {} from '@deepseek-ai/dsh-skill'
 import type {} from '@deepseek-ai/dsh-system-prompt'
 import type {} from '@deepseek-ai/dsh-working-directory'
-import { clampNumber, draftName } from './config.ts'
+import { clampNumber, draftDirFellBack, draftName } from './config.ts'
 import { tmpLayout } from './guard.ts'
 import { installIntercept } from './intercept.ts'
 import { draftDir } from './paths.ts'
@@ -60,6 +60,8 @@ export interface Config {
   healthMinMB?: number
   /** Fallback trash directory used when the platform trash is unavailable; empty selects `$DSH_HOME/data/disk-guard/trash`. */
   trashDir?: string
+  /** Days a fallback-trash batch is kept before a health run removes it; 0 keeps batches forever (default 30). */
+  trashRetentionDays?: number
 }
 
 /** Schemastery schema for {@link Config}. */
@@ -74,6 +76,7 @@ export const Config: z<Config> = z.object({
   healthEveryDays: z.number().step(1).min(1).max(365).default(30),
   healthMinMB: z.number().min(0).max(1_000_000).default(100),
   trashDir: z.string().default(''),
+  trashRetentionDays: z.number().step(1).min(0).max(3_650).default(30),
 })
 
 /**
@@ -112,6 +115,9 @@ export function apply(ctx: Context, config: Config): void {
         temp: tmpLayout(projectRoot).tmp,
         draft: draft.ok ? draft.dir : null,
         checkup: verdict.due ? { days: verdict.days, everyDays } : null,
+        draftWarning: draftDirFellBack(config.draftDir)
+          ? `draftDir「${(config.draftDir ?? '').trim()}」无效（须为项目内的相对路径），已退回默认 Temp/draft。`
+          : null,
       })
     },
   })

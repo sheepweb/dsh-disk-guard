@@ -59,6 +59,8 @@ export interface ClassifyOptions {
   shell?: ShellDialect | undefined
   /** Whether the write targets a remote (SSH) environment instead of this machine. */
   remote?: boolean | undefined
+  /** Remote working directory reported by the environment target, when it names one. */
+  remoteRoot?: string | undefined
 }
 
 /**
@@ -605,6 +607,11 @@ export function classify(inputPath: string, projectRoot: string | null, options:
   const remote = options.remote === true
   const explicit = options.explicit === true
   const raw = inputPath
+  const remoteRoot = typeof options.remoteRoot === 'string' && options.remoteRoot.trim() !== ''
+    ? options.remoteRoot.trim()
+    : null
+
+  if (remote && remoteRoot !== null) return classifyRemote(raw, remoteRoot)
 
   if (projectRoot === null || projectRoot === '') {
     if (remote && !isAbsolutePath(expandUser(raw))) {
@@ -629,4 +636,102 @@ export function classify(inputPath: string, projectRoot: string | null, options:
   const effectiveRoot = rootPolicy.projectRoot
   const target = resolvePath(raw, effectiveRoot, options.shell)
   return judgeAbsolute(target, effectiveRoot, extras, explicit, context, false)
+}
+
+/** Path flavor of a remote host: `path.posix` or `path.win32`. */
+type RemotePathStyle = typeof path.posix
+
+/**
+ * Pick the path flavor of a remote working directory: Windows when it starts
+ * with a drive or a UNC prefix, POSIX otherwise.
+ * @param root - remote working directory.
+ * @returns `path.win32` or `path.posix`.
+ */
+function remoteStyle(root: string): RemotePathStyle {
+  return /^[a-zA-Z]:[\\/]/.test(root) || root.startsWith('\\\\') ? path.win32 : path.posix
+}
+
+/**
+ * Whether a remote path is absolute under the given flavor.
+ * @param value - path text.
+ * @param style - path flavor of the remote host.
+ * @returns whether it is absolute.
+ */
+function remoteAbsolute(value: string, style: RemotePathStyle): boolean {
+  return style === path.win32 ? /^[a-zA-Z]:[\\/]/.test(value) || value.startsWith('\\\\') : value.startsWith('/')
+}
+
+/**
+ * String-level containment test for a remote path: no local filesystem access,
+ * because the path names a directory on another host.
+ * @param target - normalized remote target.
+ * @param root - normalized remote root.
+ * @param style - path flavor of the remote host.
+ * @returns whether target lies at or below root.
+ */
+function remoteInside(target: string, root: string, style: RemotePathStyle): boolean {
+  const rel = style.relative(root, target)
+  if (rel === '') return true
+  if (style.isAbsolute(rel)) return false
+  return rel !== '..' && !rel.startsWith(`..${style.sep}`)
+}
+
+/**
+ * Classify a write inside a remote environment that reported its working
+ * directory: paths under that directory are allowed, junk directories stay
+ * refused, and the rest passes because this host cannot canonicalize a remote path.
+ * @param raw - raw destination text.
+ * @param remoteRoot - remote working directory.
+ * @returns the verdict.
+ */
+function classifyRemote(raw: string, remoteRoot: string): ClassifyResult {
+  const style = remoteStyle(remoteRoot)
+  const root = style.resolve(remoteRoot)
+  const target = remoteAbsolute(raw, style) ? style.normalize(raw) : style.resolve(root, raw)
+  if (remoteInside(target, root, style)) {
+    return { path: target, projectRoot: root, allowed: true, reasons: ['inside remote project root'] }
+  }
+  for (const junk of remoteJunkRoots(root, style)) {
+    if (remoteInside(target, junk, style)) {
+      return { path: target, projectRoot: root, allowed: false, reasons: [`system/user junk path ${junk}`, REMOTE_BLOCKED] }
+    }
+  }
+  return { path: target, projectRoot: root, allowed: true, reasons: [REMOTE_ABSOLUTE, 'outside remote project root'] }
+}
+
+/**
+ * Junk directories of the remote host, derived from its working directory:
+ * the system temp and system trees, plus the user media folders of the home
+ * directory that contains the project. This host cannot read the remote
+ * platform's own directory settings, so the list is a name-based approximation.
+ * @param root - normalized remote working directory.
+ * @param style - path flavor of the remote host.
+ * @returns normalized remote junk roots.
+ */
+function remoteJunkRoots(root: string, style: RemotePathStyle): string[] {
+  const roots: string[] = []
+  const push = (value: string): void => { roots.push(style.resolve(value)) }
+  if (style === path.win32) {
+    const drive = /^([a-zA-Z]:)/.exec(root)?.[1] ?? 'C:'
+    push(`${drive}\\Windows`)
+    push(`${drive}\\Program Files`)
+    push(`${drive}\\Program Files (x86)`)
+    push(`${drive}\\ProgramData`)
+    const home = /^([a-zA-Z]:\\Users\\[^\\]+)/.exec(root)?.[1]
+    if (home !== undefined) {
+      for (const name of ['Desktop', 'Downloads', 'Documents', 'Pictures', 'Music', 'Videos']) push(`${home}\\${name}`)
+    }
+    return roots
+  }
+  push('/tmp')
+  push('/var/tmp')
+  push('/usr')
+  push('/etc')
+  push('/opt')
+  push('/Applications')
+  const home = /^(\/home\/[^/]+|\/Users\/[^/]+)/.exec(root)?.[1]
+  if (home !== undefined) {
+    for (const name of ['Desktop', 'Downloads', 'Documents', 'Pictures', 'Music', 'Videos']) push(`${home}/${name}`)
+  }
+  return roots
 }

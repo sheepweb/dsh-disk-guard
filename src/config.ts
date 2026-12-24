@@ -42,3 +42,16 @@ export function draftName(configured: string | undefined): string {
   if (path.isAbsolute(normalized) || normalized === '..' || normalized.startsWith(`..${path.sep}`)) return DEFAULT_DRAFT_DIR
   return normalized
 }
+
+/**
+ * Whether a configured `draftDir` was rejected because it is absolute or
+ * escapes the project root, so the default `Temp/draft` is used instead.
+ * @param configured - configured `draftDir`.
+ * @returns whether the value fell back to the default.
+ */
+export function draftDirFellBack(configured: string | undefined): boolean {
+  const rel = (configured ?? '').trim()
+  if (rel === '') return false
+  const normalized = path.normalize(rel)
+  return path.isAbsolute(normalized) || normalized === '..' || normalized.startsWith(`..${path.sep}`)
+}

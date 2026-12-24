@@ -24,4 +24,11 @@ export declare function clampNumber(raw: number | undefined, fallback: number, m
  * @returns a project-relative directory name.
  */
 export declare function draftName(configured: string | undefined): string;
+/**
+ * Whether a configured `draftDir` was rejected because it is absolute or
+ * escapes the project root, so the default `Temp/draft` is used instead.
+ * @param configured - configured `draftDir`.
+ * @returns whether the value fell back to the default.
+ */
+export declare function draftDirFellBack(configured: string | undefined): boolean;
 //# sourceMappingURL=config.d.ts.map

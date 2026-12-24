@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, stat } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
@@ -142,6 +142,17 @@ describe('write and delete interception', () => {
     const result = await call(f, 'write', { file_path: path.join(f.project, '..', 'Desktop', 'x.txt') })
     expect(result.isError).toBe(false)
   })
+
+  it('denies deletions hidden in nested shells, xargs, and interpreter one-liners', async () => {
+    const f = await setup()
+    registerToolFixtures(f.ctx)
+    const target = path.join(f.project, 'src')
+    expect((await call(f, 'bash', { command: `bash -c "rm -rf ${target}"` })).isError).toBe(true)
+    expect((await call(f, 'bash', { command: `pwsh -Command "Remove-Item -Recurse -Force ${target}"` })).isError).toBe(true)
+    expect((await call(f, 'bash', { command: 'ls | xargs rm -f' })).isError).toBe(true)
+    expect((await call(f, 'bash', { command: `find ${target} -exec rm -f {} +` })).isError).toBe(true)
+    expect((await call(f, 'bash', { command: `node -e "fs.rmSync('${target}', { recursive: true })"` })).isError).toBe(true)
+  })
 })
 
 describe('prompt contributions', () => {
@@ -162,6 +173,15 @@ describe('prompt contributions', () => {
     writeState({ lastHealthAt: Date.now() - 40 * DAY_MS })
     const assembly = await f.ctx.systemPrompt.assemble({ session: f.agent.session })
     expect(renderContextSnapshot(assembly)).toContain('体检提醒')
+  })
+
+  it('surfaces an invalid draftDir instead of falling back silently', async () => {
+    const f = await setup({ draftDir: '../outside' })
+    const assembly = await f.ctx.systemPrompt.assemble({ session: f.agent.session })
+    expect(renderContextSnapshot(assembly)).toContain('配置警告')
+    const draft = await call(f, 'draft_dir', {})
+    expect(draft.value).toMatchObject({ relative: path.join('Temp', 'draft') })
+    expect((draft.value as { warning: string }).warning).toContain('draftDir')
   })
 })
 
@@ -209,5 +229,21 @@ describe('skill and tools', () => {
     ))
     const state = JSON.parse(raw) as { lastHealthAt?: number }
     expect(state.lastHealthAt).toBeGreaterThan(0)
+  })
+
+  it('health prunes fallback-trash batches past the retention window', async () => {
+    const f = await setup({ healthMinMB: 1_000_000 })
+    const root = path.join(process.env.DSH_HOME ?? '', 'data', 'disk-guard', 'trash')
+    const oldBatch = path.join(root, '20200101-000000')
+    const newBatch = path.join(root, '20990101-000000')
+    await mkdir(oldBatch, { recursive: true })
+    await mkdir(newBatch, { recursive: true })
+    await writeFile(path.join(oldBatch, 'a.txt'), 'old')
+    const past = new Date(Date.now() - 90 * DAY_MS)
+    await utimes(oldBatch, past, past)
+    const result = await call(f, 'health', { scope: 'app' })
+    expect(result.isError).toBe(false)
+    expect(result.value).toMatchObject({ pruned: { batches: 1, bytes: 3 } })
+    expect(await readdir(root)).toEqual(['20990101-000000'])
   })
 })

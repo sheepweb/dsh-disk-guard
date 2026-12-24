@@ -47,7 +47,7 @@ dsh plugin add github:sheepweb/dsh-disk-guard
 | `draft_dir` | 返回（并缺省创建）该任务的草稿夹。 |
 | `sweep` | 列出清理候选；`apply=true` 并在 `paths` 里点名后，只把这些项移入回收站。 |
 | `trash` | 把文件或目录移入系统回收站，绝不永久删除。 |
-| `health` | 为定期体检列出最大的隐藏目录，只读。 |
+| `health` | 为定期体检列出最大的隐藏目录，并清理超过 `trashRetentionDays` 的兜底回收站批次。 |
 | `deps` | 报告共享缓存与重复的 `node_modules` / 虚拟环境，只读。 |
 
 ## 配置
@@ -64,6 +64,7 @@ dsh plugin add github:sheepweb/dsh-disk-guard
 | `healthEveryDays` | `30` | 体检间隔天数（1–365）。 |
 | `healthMinMB` | `100` | 体检报告的最小目录体积（MB）。 |
 | `trashDir` | `''` | 兜底回收站目录；留空则用 `$DSH_HOME/data/disk-guard/trash`。 |
+| `trashRetentionDays` | `30` | 兜底回收站批次保留天数，到期后由 `health` 清理；`0` 表示永久保留。 |
 
 在 profile patch 的 `disk-guard` 行上设置它们，例如：
 
@@ -97,13 +98,13 @@ dsh plugin add github:sheepweb/dsh-disk-guard
 
 ## 限制
 
-- **只做静态启发式** — shell 解析只认常见的删除与写入写法；不认识的命令形态会放行，真正的强制边界仍是 sandbox 与审批层。
+- **只做静态启发式** — shell 解析认常见的删除与写入写法，包括嵌套 shell（`sh -c`、`pwsh -Command`、`cmd /c`）、`xargs`、`find -exec`，以及调用删除 API 的解释器单行脚本；不认识的命令形态仍会放行，真正的强制边界仍是 sandbox 与审批层。
 - **暂无设置页** — 配置通过 profile patch 编辑。
 - **没有宿主通知** — 定期体检是提示词上下文提醒，而非系统通知。
-- **远端环境只保留垃圾规则** — 绑定 SSH 环境的调用跳过项目根比较，因为本机无法规范化远端路径。
-- **Windows 回收站依赖 PowerShell** — PowerShell 或 VisualBasic 文件 API 不可用时，路径落进兜底回收站目录而不是回收站。
-- **兜底回收站不会过期清理** — 插件把文件移进去但从不清空；`health` 报告其大小供手动清理。
-- **草稿夹必须留在项目内** — 绝对路径或逃出项目根的 `draftDir` 会静默退回 `Temp/draft`。
+- **远端环境在报告工作目录时可用** — 环境目标带 `cwd` 时，其下的路径算作项目根，远端系统目录与媒体目录会被拒绝；没有报告目录时只保留垃圾规则。
+- **Windows 无 PowerShell 时的回收站** — PowerShell 或 VisualBasic 文件 API 不可用时，直接写回收站的 `$I`/`$R` 条目；回收站写不进时路径落进兜底回收站目录。
+- **兜底回收站按配置保留** — `health` 清理超过 `trashRetentionDays`（缺省 30 天）的批次；`0` 表示永久保留，`health` 仍会报告其大小。
+- **草稿夹必须留在项目内** — 绝对路径或逃出项目根的 `draftDir` 会退回 `Temp/draft`，并在路径上下文与 `draft_dir` 输出里给出配置警告。
 
 ## 开发
 

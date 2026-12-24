@@ -36,6 +36,8 @@ export interface Config {
     healthMinMB?: number;
     /** Fallback trash directory used when the platform trash is unavailable; empty selects `$DSH_HOME/data/disk-guard/trash`. */
     trashDir?: string;
+    /** Days a fallback-trash batch is kept before a health run removes it; 0 keeps batches forever (default 30). */
+    trashRetentionDays?: number;
 }
 /** Schemastery schema for {@link Config}. */
 export declare const Config: z<Config>;

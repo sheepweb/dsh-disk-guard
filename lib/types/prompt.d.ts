@@ -38,6 +38,8 @@ export interface PathsContextInput {
         days: number;
         everyDays: number;
     } | null;
+    /** Warning line when the configured draftDir was rejected and fell back. */
+    draftWarning?: string | null;
 }
 /**
  * Render the runtime context that names the project paths and, when due, asks

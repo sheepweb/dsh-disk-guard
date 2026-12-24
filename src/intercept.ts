@@ -36,6 +36,8 @@ interface GuardRun {
   config: Config
   projectRoot: string | null
   remote: boolean
+  /** Remote working directory reported by the environment target, when it names one. */
+  remoteRoot: string | null
   /** The calling session's latest user text, used for explicit-user mentions. */
   promptText: string | undefined
 }
@@ -106,8 +108,10 @@ function directDeleteRoots(config: Config, projectRoot: string | null): string[]
 function classifyDelete(projectRoot: string | null, deletion: DeleteAction, config: Config): DeleteVerdict | null {
   const allowed = directDeleteRoots(config, projectRoot).map(root => realLocation(root))
   const base = projectRoot ?? process.cwd()
-  const targets = deletion.targets.length > 0 ? deletion.targets : ['.']
-  const unresolved: string[] = []
+  const targets = deletion.targets.length > 0
+    ? deletion.targets
+    : deletion.unresolved.length > 0 ? [] : ['.']
+  const unresolved: string[] = [...deletion.unresolved]
   const outside: string[] = []
   for (const target of targets) {
     if (/[$%*?]/.test(target)) {
@@ -287,6 +291,7 @@ function checkWrites(
       extraRoots: pathList(run.config.extraAllowed),
       shell,
       remote: run.remote,
+      remoteRoot: run.remoteRoot ?? undefined,
     })
     if (!result.allowed) return writeDenyReason(result, label, run.remote)
   }
@@ -318,6 +323,7 @@ export function evaluateCall(exec: ToolExecution, run: GuardRun): string | null 
     if (config.guardShell !== false) {
       const targets = shellTargets(command)
       if (targets.length === 0) return null
+      if (run.remote) return checkWrites(run, targets, shell, `${name} 命令的写入目标`)
       const workdir = stringAt(input, 'workdir')
       const base = workdir === '' ? resolvedRoot ?? undefined : resolvePath(workdir, resolvedRoot ?? undefined)
       const absolutized = targets.map(target =>
@@ -399,13 +405,19 @@ export function installIntercept(ctx: Context, config: Config): void {
   ctx.on('tools/pre-execute', async (exec, next): Promise<PreToolDecision> => {
     const session = exec.agent?.session
     // DSHU carries the target as `environment`; upstream DSH renamed it to `host`.
-    const target = exec as { readonly environment?: unknown; readonly host?: unknown }
+    const target = exec as {
+      readonly environment?: { readonly cwd?: unknown }
+      readonly host?: { readonly cwd?: unknown }
+    }
     const remote = target.environment !== undefined || target.host !== undefined
+    const cwd = target.environment?.cwd ?? target.host?.cwd
+    const remoteRoot = typeof cwd === 'string' && cwd.trim() !== '' ? cwd.trim() : null
     const root = remote ? null : sessionRoot(ctx, session)
     const refusal = evaluateCall(exec, {
       config,
       projectRoot: root,
       remote,
+      remoteRoot,
       promptText: session === undefined ? undefined : prompts.get(session),
     })
     if (refusal !== null) return { kind: 'deny', reason: refusal }

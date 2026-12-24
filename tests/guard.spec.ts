@@ -53,6 +53,27 @@ describe('classify', () => {
     expect(blocked.reasons[0]).toContain('remote (SSH) project')
   })
 
+  it('uses a reported remote working directory as the project root', () => {
+    const root = '/home/alice/app'
+    expect(classify('Temp/out.txt', null, { remote: true, remoteRoot: root })).toMatchObject({
+      allowed: true,
+      projectRoot: root,
+      reasons: ['inside remote project root'],
+    })
+    expect(classify('/home/alice/app/src/a.ts', null, { remote: true, remoteRoot: root })).toMatchObject({
+      allowed: true,
+      reasons: ['inside remote project root'],
+    })
+    const junk = classify('/home/alice/Desktop/x.txt', null, { remote: true, remoteRoot: root })
+    expect(junk.allowed).toBe(false)
+    expect(junk.reasons.join(';')).toContain('system/user junk path')
+    expect(classify('/tmp/x.txt', null, { remote: true, remoteRoot: root }).allowed).toBe(false)
+    expect(classify('C:\\work\\app\\Temp\\x.txt', null, { remote: true, remoteRoot: 'C:\\work\\app' })).toMatchObject({
+      allowed: true,
+      reasons: ['inside remote project root'],
+    })
+  })
+
   it('allows an explicitly requested agent-config path but not without the request', async () => {
     const root = await scratch('proj')
     const target = path.join(homeDir(), '.pi', 'agent', 'AGENTS.md')

@@ -56,6 +56,8 @@ export interface PathsContextInput {
   draft: string | null
   /** Checkup status when a health runs before and the interval elapsed. */
   checkup: { days: number; everyDays: number } | null
+  /** Warning line when the configured draftDir was rejected and fell back. */
+  draftWarning?: string | null
 }
 
 /**
@@ -72,6 +74,9 @@ export function pathsContextText(input: PathsContextInput): string {
     `temp: ${input.temp ?? '<project>/Temp'}（一次性文件放这里：tests / scripts / cache / out）`,
     `draft: ${input.draft ?? '<project>/Temp/draft'}`,
   ]
+  if (input.draftWarning !== undefined && input.draftWarning !== null && input.draftWarning !== '') {
+    lines.push(`配置警告: ${input.draftWarning}`)
+  }
   if (input.checkup !== null) {
     lines.push(
       `体检提醒: 距上次体检已 ${input.checkup.days} 天，超过设定的 ${input.checkup.everyDays} 天。在合适的时候提醒用户做一次隐藏目录体检（用 health 工具列清单，交用户确认后再清理）。`,

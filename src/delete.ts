@@ -22,6 +22,30 @@ const DELETE_COMMANDS: ReadonlySet<string> = new Set([
 /** Commands that already move entries to a trash can do not count as direct deletion. */
 const TRASH_COMMANDS: ReadonlySet<string> = new Set(['trash-put', 'trash', 'trash-cli', 'recycle'])
 
+/** Shells whose inline command string carries another command (`sh -c`, `cmd /c`, `pwsh -Command`). */
+const SHELLS: ReadonlySet<string> = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish', 'pwsh', 'powershell', 'cmd'])
+
+/** Interpreters whose inline program can delete files through their own APIs. */
+const INTERPRETERS: ReadonlySet<string> = new Set(['node', 'nodejs', 'deno', 'bun', 'python', 'python3', 'py', 'perl', 'ruby'])
+
+/** Flags that hand an interpreter an inline program. */
+const INLINE_FLAGS: ReadonlySet<string> = new Set(['-e', '--eval', '-c', 'eval', '--print', '-p'])
+
+/** Deleting APIs of the supported interpreters; a match makes an inline program a deletion. */
+const DELETE_APIS = new RegExp([
+  '\\b(?:fs\\.(?:rm|rmSync|unlink|unlinkSync|rmdir|rmdirSync)',
+  '|fs\\.promises\\.(?:rm|unlink|rmdir)',
+  '|rimraf(?:\\.sync)?',
+  '|os\\.(?:remove|unlink|rmdir)',
+  '|shutil\\.rmtree',
+  '|FileUtils\\.rm_rf',
+  '|File\\.delete',
+  '|Dir\\.rmdir',
+  '|FileUtils\\.rm)\\b',
+  '|\\.unlink\\s*\\(',
+  '|\\.rmdir\\s*\\(',
+].join(''), 'i')
+
 const RECURSIVE_FLAGS: ReadonlySet<string> = new Set(['-r', '-rf', '-fr', '-recursive', '-recurse', '-R', '/s', '-Rf'])
 
 /** Segment separators between commands: `&&`, `||`, `;`, `|`, and newlines. */
@@ -196,12 +220,71 @@ interface SegmentAnalysis {
 }
 
 /**
+ * Read the inline command string of a shell invocation (`sh -c "…"`,
+ * `cmd /c "…"`, `pwsh -Command "…"`).
+ * @param name - lowercased shell command name.
+ * @param args - words after the shell name.
+ * @returns the inline command text, or null when the shell runs a script file.
+ */
+function shellInlineCommand(name: string, args: readonly string[]): string | null {
+  const flags: ReadonlySet<string> = name === 'cmd'
+    ? new Set(['/c', '/k'])
+    : new Set(['-c', '-command', '--command', '-encodedcommand'])
+  for (let index = 0; index < args.length; index += 1) {
+    const word = args[index] ?? ''
+    const lower = word.toLowerCase()
+    if (!flags.has(lower)) continue
+    const value = args[index + 1]
+    return value === undefined || value.trim() === '' ? null : value
+  }
+  return null
+}
+
+/**
+ * Drop the flags of an `xargs` invocation and return the command words after them.
+ * @param args - words after `xargs`.
+ * @returns the wrapped command words.
+ */
+function xargsCommand(args: readonly string[]): string[] {
+  const valueFlags: ReadonlySet<string> = new Set(['-i', '-l', '-n', '-p', '-s', '-d', '-e', '-a'])
+  let index = 0
+  while (index < args.length) {
+    const word = args[index] ?? ''
+    if (!isFlag(word)) break
+    index += 1
+    if (valueFlags.has(word.toLowerCase()) && index < args.length) index += 1
+  }
+  return args.slice(index)
+}
+
+/**
+ * Read the inline program of an interpreter invocation (`node -e "…"`,
+ * `python -c "…"`, `deno eval "…"`).
+ * @param args - words after the interpreter name.
+ * @returns the program text, or null when the interpreter runs a script file.
+ */
+function interpreterInlineProgram(args: readonly string[]): string | null {
+  for (let index = 0; index < args.length; index += 1) {
+    const word = args[index] ?? ''
+    const lower = word.toLowerCase()
+    if (!INLINE_FLAGS.has(lower)) continue
+    if (lower === 'eval') {
+      const value = args[index + 1]
+      return value === undefined || value.trim() === '' ? null : value
+    }
+    const value = args[index + 1]
+    return value === undefined || value.trim() === '' ? null : value
+  }
+  return null
+}
+
+/**
  * Analyze one tokenized segment for a deletion action.
  * @param tokens - words of the segment.
- * @returns the action, or null when the segment is not a deletion candidate.
+ * @returns every deletion action the segment contains; empty when it deletes nothing.
  */
-function analyzeSegment(tokens: readonly string[]): SegmentAnalysis | null {
-  if (tokens.length === 0) return null
+function analyzeSegment(tokens: readonly string[]): SegmentAnalysis[] {
+  if (tokens.length === 0) return []
   let index = 0
   while (index < tokens.length) {
     const token = tokens[index] ?? ''
@@ -218,41 +301,72 @@ function analyzeSegment(tokens: readonly string[]): SegmentAnalysis | null {
   }
   const rest = tokens.slice(index)
   const head = rest[0]
-  if (head === undefined) return null
+  if (head === undefined) return []
   const name = baseName(head).replace(/\.exe$/, '')
 
-  if (TRASH_COMMANDS.has(name)) return { kind: 'trash', targets: [], recursive: false }
+  if (TRASH_COMMANDS.has(name)) return [{ kind: 'trash', targets: [], recursive: false }]
+
+  if (SHELLS.has(name)) {
+    const inner = shellInlineCommand(name, rest.slice(1))
+    if (inner === null) return [{ kind: 'other', targets: [], recursive: false }]
+    return findDeletes(inner).map(action => ({
+      kind: action.kind,
+      targets: action.targets,
+      recursive: action.recursive,
+      unresolved: action.unresolved,
+    }))
+  }
+
+  if (name === 'xargs') {
+    const wrapped = analyzeSegment(xargsCommand(rest.slice(1)))
+    return wrapped
+      .filter(item => item.kind !== 'other' && item.kind !== 'trash')
+      .map(item => ({ ...item, unresolved: [...(item.unresolved ?? []), '<stdin>'] }))
+  }
+
+  if (INTERPRETERS.has(name)) {
+    const program = interpreterInlineProgram(rest.slice(1))
+    if (program === null || !DELETE_APIS.test(program)) return [{ kind: 'other', targets: [], recursive: false }]
+    return [{ kind: `${name}-inline`, targets: [], recursive: true, unresolved: ['<inline program>'] }]
+  }
 
   if (name === 'git' && (rest[1] ?? '').toLowerCase() === 'clean') {
     const flags = rest.slice(2).filter(token => isFlag(token))
     const forced = flags.some(flag => /^-.*f/i.test(flag))
-    if (!forced) return { kind: 'other', targets: [], recursive: false }
-    return { kind: 'git-clean', targets: ['.'], recursive: true }
+    if (!forced) return [{ kind: 'other', targets: [], recursive: false }]
+    return [{ kind: 'git-clean', targets: ['.'], recursive: true }]
   }
 
   if (name === 'find') {
-    if (!rest.some(token => token === '-delete')) return { kind: 'other', targets: [], recursive: false }
+    const deleteFlag = rest.includes('-delete')
+    const execIndex = rest.findIndex(token => token === '-exec' || token === '-execdir' || token === '-ok')
+    let execDeletes = false
+    if (execIndex !== -1) {
+      const wrapped = analyzeSegment(rest.slice(execIndex + 1).filter(token => token !== '{}' && token !== '+' && token !== ';'))
+      execDeletes = wrapped.some(item => item.kind !== 'other' && item.kind !== 'trash')
+    }
+    if (!deleteFlag && !execDeletes) return [{ kind: 'other', targets: [], recursive: false }]
     const roots: string[] = []
     for (const token of rest.slice(1)) {
-      if (token.startsWith('-') || token === '(' || token === '!') break
+      if (token.startsWith('-') || token === '(' || token === '!' || token === ')') break
       roots.push(token)
     }
-    return { kind: 'find-delete', targets: roots.length > 0 ? roots : ['.'], recursive: true }
+    return [{ kind: deleteFlag ? 'find-delete' : 'find-exec', targets: roots.length > 0 ? roots : ['.'], recursive: true }]
   }
 
-  if (!DELETE_COMMANDS.has(name)) return { kind: 'other', targets: [], recursive: false }
+  if (!DELETE_COMMANDS.has(name)) return [{ kind: 'other', targets: [], recursive: false }]
 
   const args = rest.slice(1)
   const targets = collectTargets(args)
   const recursive = args
     .filter(token => isFlag(token))
     .some(flag => RECURSIVE_FLAGS.has(flag) || /^-[a-z]*r[a-z]*$/i.test(flag))
-  return {
+  return [{
     kind: name === 'remove-item' || name === 'ri' ? 'remove-item' : name,
     targets,
     recursive,
     unresolved: targets.filter(target => looksUnresolvable(target)),
-  }
+  }]
 }
 
 /**
@@ -266,16 +380,16 @@ export function findDeletes(command: string): DeleteAction[] {
   const out: DeleteAction[] = []
   for (const segment of splitSegments(text)) {
     if (segment.trim() === '') continue
-    const analyzed = analyzeSegment(tokenize(segment))
-    if (analyzed === null) continue
-    if (analyzed.kind === 'other' || analyzed.kind === 'trash') continue
-    out.push({
-      kind: analyzed.kind,
-      targets: analyzed.targets,
-      recursive: analyzed.recursive,
-      unresolved: analyzed.unresolved ?? [],
-      text: segment.trim(),
-    })
+    for (const analyzed of analyzeSegment(tokenize(segment))) {
+      if (analyzed.kind === 'other' || analyzed.kind === 'trash') continue
+      out.push({
+        kind: analyzed.kind,
+        targets: analyzed.targets,
+        recursive: analyzed.recursive,
+        unresolved: analyzed.unresolved ?? [],
+        text: segment.trim(),
+      })
+    }
   }
   return out
 }

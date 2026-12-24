@@ -41,4 +41,28 @@ describe('findDeletes', () => {
   it('reports wildcard targets as unresolved', () => {
     expect(findDeletes('rm -rf *.tmp')[0]).toMatchObject({ unresolved: ['*.tmp'] })
   })
+
+  it('sees deletions inside nested shell invocations', () => {
+    expect(findDeletes('bash -c "rm -rf build"')[0]).toMatchObject({ kind: 'rm', targets: ['build'], recursive: true })
+    expect(findDeletes('pwsh -Command "Remove-Item -Recurse -Force C:\\out"')[0]).toMatchObject({ kind: 'remove-item' })
+    expect(findDeletes('cmd /c "rd /s /q build"')[0]).toMatchObject({ kind: 'rd', recursive: true })
+    expect(findDeletes('sh -c "echo ok"')).toEqual([])
+  })
+
+  it('treats xargs-driven removal as an unresolved deletion', () => {
+    expect(findDeletes('ls *.tmp | xargs rm -f')[0]).toMatchObject({ kind: 'rm', unresolved: ['<stdin>'] })
+    expect(findDeletes('xargs -0 rm -rf')).toHaveLength(1)
+    expect(findDeletes('ls | xargs echo')).toEqual([])
+  })
+
+  it('finds find -exec removal', () => {
+    expect(findDeletes('find build -name "*.log" -exec rm -f {} +')[0]).toMatchObject({ kind: 'find-exec', targets: ['build'] })
+    expect(findDeletes('find build -name "*.log" -exec cat {} \\;')).toEqual([])
+  })
+
+  it('treats interpreter one-liners with delete APIs as unresolved deletions', () => {
+    expect(findDeletes('node -e "fs.rmSync(\'dist\', { recursive: true })"')[0]).toMatchObject({ kind: 'node-inline', unresolved: ['<inline program>'] })
+    expect(findDeletes('python -c "import shutil; shutil.rmtree(\'dist\')"')[0]).toMatchObject({ kind: 'python-inline' })
+    expect(findDeletes('node -e "console.log(1)"')).toEqual([])
+  })
 })

@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { clampNumber, draftName, pathList } from '../src/config.ts'
+import { clampNumber, draftDirFellBack, draftName, pathList } from '../src/config.ts'
 import { DAY_MS, checkupDue, readState, stateFile, writeState } from '../src/state.ts'
 
 describe('config helpers', () => {
@@ -23,6 +23,13 @@ describe('config helpers', () => {
     expect(draftName('../evil')).toBe(path.join('Temp', 'draft'))
     expect(draftName('/absolute')).toBe(path.join('Temp', 'draft'))
     expect(draftName('Temp/work')).toBe(path.join('Temp', 'work'))
+  })
+
+  it('reports when a configured draftDir fell back to the default', () => {
+    expect(draftDirFellBack(undefined)).toBe(false)
+    expect(draftDirFellBack('Temp/work')).toBe(false)
+    expect(draftDirFellBack('../evil')).toBe(true)
+    expect(draftDirFellBack('/absolute')).toBe(true)
   })
 })
 

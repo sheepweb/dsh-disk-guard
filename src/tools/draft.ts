@@ -6,7 +6,7 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool, ToolContextUnavailableError } from '@deepseek-ai/dsh-tools'
-import { draftName } from '../config.ts'
+import { draftDirFellBack, draftName } from '../config.ts'
 import type { Config } from '../index.ts'
 import { draftDir, ensureDir, exists, humanSize, measure } from '../paths.ts'
 import { requireRoot } from './common.ts'
@@ -20,6 +20,7 @@ const DRAFT_SCHEMA = {
     exists: { type: 'boolean', required: true },
     bytes: { type: 'number', required: true },
     files: { type: 'number', required: true },
+    warning: { type: 'string', required: true },
   },
 } as const
 
@@ -45,6 +46,7 @@ export function registerDraftTool(ctx: Context, config: Config): void {
           `draft: ${value.draft}`,
           `exists: ${value.exists ? 'true' : 'false'}`,
           `size: ${humanSize(value.bytes)}（${value.files} 个文件）`,
+          ...(value.warning === '' ? [] : [`警告: ${value.warning}`]),
           '',
           '规矩：本轮所有过程文件（临时脚本、测试截图、转储、半成品、日志）都放这里。',
           '收尾时整目录清空即可，不用逐个判断；确认成果没问题再清。',
@@ -58,7 +60,10 @@ export function registerDraftTool(ctx: Context, config: Config): void {
       if (args.create !== false) ensureDir(draft.dir)
       const present = exists(draft.dir)
       const measured = present ? await measure(draft.dir, { deadline: Date.now() + 2_000 }) : { bytes: 0, files: 0 }
-      return { draft: draft.dir, relative: draft.relative, exists: present, bytes: measured.bytes, files: measured.files }
+      const warning = draftDirFellBack(config.draftDir)
+        ? `配置的 draftDir「${(config.draftDir ?? '').trim()}」无效（须为项目内的相对路径），已退回默认 Temp/draft。`
+        : ''
+      return { draft: draft.dir, relative: draft.relative, exists: present, bytes: measured.bytes, files: measured.files, warning }
     },
   }))
 }

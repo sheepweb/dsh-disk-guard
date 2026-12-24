@@ -30,6 +30,16 @@ export interface TrashOptions {
  */
 export declare function fallbackTrashRoot(rootOverride?: string): string;
 /**
+ * Build the `$I` metadata record that makes a `$R` entry restorable from the
+ * Windows Recycle Bin: version 2 header, original size, deletion FILETIME, and
+ * the original absolute path as UTF-16LE.
+ * @param originalPath - absolute path the entry came from.
+ * @param size - original size in bytes; zero for directories.
+ * @param deletedAt - deletion time in epoch milliseconds.
+ * @returns the `$I` file content.
+ */
+export declare function recycleBinRecord(originalPath: string, size: number, deletedAt: number): Buffer;
+/**
  * Move paths into the trash. Paths that do not exist report `missing`; when the
  * platform trash refuses a path it falls back to the plugin-owned directory.
  * @param targets - paths to move.
@@ -47,6 +57,25 @@ export declare function trashUsage(rootOverride?: string): Promise<{
     bytes: number;
     text: string;
 }>;
+/** Outcome of pruning expired fallback-trash batches. */
+export interface TrashPruneResult {
+    /** Number of batch directories removed. */
+    batches: number;
+    /** Bytes freed by the removal. */
+    bytes: number;
+    /** Human-readable freed size. */
+    freed: string;
+}
+/**
+ * Remove fallback-trash batches older than the retention window. Only the
+ * plugin's own `YYYYMMDD-HHMMSS` batch directories under the fallback trash
+ * root are considered; the system Recycle Bin and the XDG trash are never touched.
+ * @param rootOverride - configured `trashDir`, when set.
+ * @param retentionDays - days to keep a batch; zero or less disables pruning.
+ * @param now - current epoch milliseconds.
+ * @returns how many batches and bytes were freed.
+ */
+export declare function pruneFallbackTrash(rootOverride: string | undefined, retentionDays: number, now?: number): Promise<TrashPruneResult>;
 /** The platform identifier this process runs on. */
 export declare const TRASH_PLATFORM: string;
 //# sourceMappingURL=trash.d.ts.map

@@ -31,6 +31,19 @@ describe('shellTargets', () => {
     expect(shellTargets('echo hi > "$UNDEFINED_DISK_GUARD_VAR/x"')).toEqual([])
     expect(shellTargets('cat *.log | tee *.out')).toEqual([])
   })
+
+  it('reads write targets inside nested shell invocations', () => {
+    expect(shellTargets('bash -c "echo hi > /tmp/out.txt"')).toEqual(['/tmp/out.txt'])
+    expect(shellTargets('pwsh -Command "Set-Content -Path C:\\temp\\a.txt -Value x"')).toEqual(['C:\\temp\\a.txt'])
+  })
+
+  it('collects archive, clone, and copy destinations', () => {
+    expect(shellTargets('unzip a.zip -d /tmp/unpacked')).toEqual(['/tmp/unpacked'])
+    expect(shellTargets('tar -xf a.tar -C /tmp/untar')).toEqual(['/tmp/untar'])
+    expect(shellTargets('git clone https://example.com/x.git /tmp/x')).toEqual(['/tmp/x'])
+    expect(shellTargets('robocopy C:\\src C:\\Users\\x\\Desktop\\backup /E')).toEqual(['C:\\Users\\x\\Desktop\\backup'])
+    expect(shellTargets('Tee-Object -FilePath C:\\temp\\log.txt')).toEqual(['C:\\temp\\log.txt'])
+  })
 })
 
 describe('fileToolTargets', () => {

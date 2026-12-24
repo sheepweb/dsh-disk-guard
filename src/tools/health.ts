@@ -12,6 +12,7 @@ import { humanSize } from '../paths.ts'
 import { scanHealth } from '../scan.ts'
 import type { HealthScope } from '../scan.ts'
 import { writeState } from '../state.ts'
+import { pruneFallbackTrash } from '../trash.ts'
 import { resolveToolRoot, trashRootOverride } from './common.ts'
 
 const HEALTH_ENTRY_SCHEMA = {
@@ -36,6 +37,16 @@ const TRASH_USAGE_SCHEMA = {
   },
 } as const
 
+const TRASH_PRUNED_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    batches: { type: 'number', required: true },
+    bytes: { type: 'number', required: true },
+    freed: { type: 'string', required: true },
+  },
+} as const
+
 const HEALTH_SCHEMA = {
   type: 'object',
   additionalProperties: false,
@@ -47,6 +58,7 @@ const HEALTH_SCHEMA = {
     truncated: { type: 'boolean', required: true },
     entries: { type: 'array', required: true, items: HEALTH_ENTRY_SCHEMA },
     trash: { ...TRASH_USAGE_SCHEMA, required: true },
+    pruned: { ...TRASH_PRUNED_SCHEMA, required: true },
   },
 } as const
 
@@ -59,6 +71,7 @@ interface HealthValue {
   truncated: boolean
   entries: readonly { path: string; label: string; note: string; bytes: number; partial: boolean }[]
   trash: { root: string; bytes: number; text: string }
+  pruned: { batches: number; bytes: number; freed: string }
 }
 
 /**
@@ -73,8 +86,11 @@ function healthText(value: HealthValue): string {
     `阈值: ≥${value.minSizeMB} MB`,
     `合计: ${humanSize(value.totalBytes)}（列出 ${value.entries.length} 项，命中 ${value.scanned} 项）`,
     `插件兜底回收站: ${value.trash.root}（${value.trash.text}）`,
-    '',
   ]
+  if (value.pruned.batches > 0) {
+    lines.push(`已清理过期兜底回收站批次: ${value.pruned.batches} 个（释放 ${value.pruned.freed}）`)
+  }
+  lines.push('')
   for (const item of value.entries) {
     lines.push(`- ${humanSize(item.bytes)}  ${item.label}  ${item.path}`)
     if (item.note !== '') lines.push(`    ${item.note}`)
@@ -93,7 +109,7 @@ function healthText(value: HealthValue): string {
 export function registerHealthTool(ctx: Context, config: Config): void {
   ctx.tools.register(defineTool({
     name: 'health',
-    description: 'Hidden-directory health check: list the large directories (inside the project, home caches, DSH home data) sorted by size. Read-only; nothing is deleted. Hand the listing to the user for confirmation.',
+    description: 'Hidden-directory health check: list the large directories (inside the project, home caches, DSH home data) sorted by size. Read-only for user data; the only removal is the plugin\'s own fallback-trash batches older than trashRetentionDays. Hand the listing to the user for confirmation.',
     parameters: {
       root: { type: 'string', description: 'Explicit project root override.' },
       scope: {
@@ -121,6 +137,7 @@ export function registerHealthTool(ctx: Context, config: Config): void {
         budgetMs: 8_000,
         trashRoot: trashRootOverride(config.trashDir),
       })
+      const pruned = await pruneFallbackTrash(trashRootOverride(config.trashDir), clampNumber(config.trashRetentionDays, 30, 0, 3_650))
       writeState({ lastHealthAt: Date.now() })
       return {
         scope: requested,
@@ -130,6 +147,7 @@ export function registerHealthTool(ctx: Context, config: Config): void {
         truncated: result.truncated,
         entries: result.entries,
         trash: result.trash,
+        pruned,
       }
     },
   }))

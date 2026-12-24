@@ -31,6 +31,8 @@ export interface ClassifyOptions {
     shell?: ShellDialect | undefined;
     /** Whether the write targets a remote (SSH) environment instead of this machine. */
     remote?: boolean | undefined;
+    /** Remote working directory reported by the environment target, when it names one. */
+    remoteRoot?: string | undefined;
 }
 /**
  * Verdict of one classification.

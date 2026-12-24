@@ -47,7 +47,7 @@ Nothing else needs wiring: the plugin injects `tools`, `systemPrompt`, and `work
 | `draft_dir` | Returns, and by default creates, the task's draft folder. |
 | `sweep` | Lists cleanup candidates; with `apply=true` and named `paths`, moves only those to the trash. |
 | `trash` | Moves files or folders to the system trash; never deletes permanently. |
-| `health` | Lists the largest hidden directories for a periodic checkup; read-only. |
+| `health` | Lists the largest hidden directories for a periodic checkup, and prunes fallback-trash batches past `trashRetentionDays`. |
 | `deps` | Reports shared caches and duplicate `node_modules` / virtualenv folders; read-only. |
 
 ## Configuration
@@ -64,6 +64,7 @@ Nothing else needs wiring: the plugin injects `tools`, `systemPrompt`, and `work
 | `healthEveryDays` | `30` | Health checkup interval in days (1–365). |
 | `healthMinMB` | `100` | Minimum directory size the health check reports, in MB. |
 | `trashDir` | `''` | Fallback trash directory; empty selects `$DSH_HOME/data/disk-guard/trash`. |
+| `trashRetentionDays` | `30` | Days a fallback-trash batch is kept before a `health` run removes it; `0` keeps batches forever. |
 
 Set them on the `disk-guard` row of a profile patch, for example:
 
@@ -97,13 +98,13 @@ Upstream DSH renamed the tool-call target field to `exec.host`; DSHU keeps `exec
 
 ## Limitations
 
-- **Static heuristics only** — shell parsing recognizes common deletion and write forms; an unfamiliar command shape passes through, and the sandbox and approval layers remain the enforcing boundary.
+- **Static heuristics only** — shell parsing recognizes common deletion and write forms, including nested shells (`sh -c`, `pwsh -Command`, `cmd /c`), `xargs`, `find -exec`, and interpreter one-liners that call a delete API; an unfamiliar command shape still passes through, and the sandbox and approval layers remain the enforcing boundary.
 - **No settings page yet** — configuration is edited through the profile patch.
 - **No host notification** — the periodic checkup is a prompt-context reminder rather than a system notification.
-- **Remote environments keep only junk rules** — a call bound to an SSH environment skips the project-root comparison because this host cannot canonicalize a remote path.
-- **Windows trash depends on PowerShell** — without PowerShell or the VisualBasic file API the path lands in the fallback trash directory instead of the Recycle Bin.
-- **Fallback trash has no expiry** — the plugin moves files there but never empties it; `health` reports its size for manual cleanup.
-- **The draft folder must stay inside the project** — `draftDir` values that are absolute or escape the root fall back to `Temp/draft` without warning.
+- **Remote environments with a reported working directory** — when the environment target names a `cwd`, paths under it count as the project root and the remote system and media directories are refused; without a reported directory only junk rules apply.
+- **Windows trash without PowerShell** — the Recycle Bin is written directly (`$I`/`$R` entries) when PowerShell or the VisualBasic file API is unavailable; when the Recycle Bin cannot be written the path lands in the fallback trash directory.
+- **Fallback trash retention is opt-in by value** — `health` prunes fallback-trash batches older than `trashRetentionDays` (default 30); `0` keeps them forever and `health` still reports their size.
+- **The draft folder must stay inside the project** — `draftDir` values that are absolute or escape the root fall back to `Temp/draft`, and the fallback shows as a configuration warning in the path context and in `draft_dir` output.
 
 ## Development
 
