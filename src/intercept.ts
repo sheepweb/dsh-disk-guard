@@ -398,7 +398,9 @@ export function installIntercept(ctx: Context, config: Config): void {
   })
   ctx.on('tools/pre-execute', async (exec, next): Promise<PreToolDecision> => {
     const session = exec.agent?.session
-    const remote = exec.environment !== undefined
+    // DSHU carries the target as `environment`; upstream DSH renamed it to `host`.
+    const target = exec as { readonly environment?: unknown; readonly host?: unknown }
+    const remote = target.environment !== undefined || target.host !== undefined
     const root = remote ? null : sessionRoot(ctx, session)
     const refusal = evaluateCall(exec, {
       config,

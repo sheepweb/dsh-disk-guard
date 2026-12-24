@@ -32,6 +32,8 @@ kind: "package-reference"
   name: '@deepseek-ai/dsh-disk-guard'
 ```
 
+在 DSHU 仓库之外，可以用 `dsh plugin add github:sheepweb/dsh-disk-guard` 把本包从 GitHub 装进 profile。首次安装会要求 pnpm 的 `allowBuilds` 授权，让 `prepare` 脚本从 `src` 构建出 `lib/index.js`。
+
 随附 profile 都不选它。其余无需接线：插件注入 `tools`、`systemPrompt` 与 `workingDirectory`，Config schema 提供全部默认值。
 
 ### 何时选择

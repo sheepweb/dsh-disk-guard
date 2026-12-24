@@ -32,6 +32,8 @@ Mount the plugin by enabling the optional disk-guard bundle in Settings → Plug
   name: '@deepseek-ai/dsh-disk-guard'
 ```
 
+Outside the DSHU monorepo, install the package from GitHub into a profile with `dsh plugin add github:sheepweb/dsh-disk-guard`. The first install asks for the pnpm `allowBuilds` permission so the `prepare` script can build `lib/index.js` from `src`.
+
 The shipped profiles do not select it. Nothing else needs wiring: the plugin injects `tools`, `systemPrompt`, and `workingDirectory`, and the Config schema supplies every default.
 
 ### When to choose it
