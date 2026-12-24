@@ -36,6 +36,10 @@ Outside the DSHU monorepo, install the package from GitHub into a profile with `
 
 The shipped profiles do not select it. Nothing else needs wiring: the plugin injects `tools`, `systemPrompt`, and `workingDirectory`, and the Config schema supplies every default.
 
+### Compatibility
+
+The package declares peer ranges for both the official DSH tags (`0.3.0-rc.4`, `0.3.0-rc.5`, `0.4.0-alpha.1`) and the DSHU fork (`deepseek-harness-uncensored`, `0.3.0-rc.4`). Upstream DSH renamed the tool-call target field to `exec.host`; DSHU keeps `exec.environment`. The guard reads whichever field the host sets, so a remote call is detected on either runtime. The standalone repository ships `pnpm run check:dsh-versions`, which typechecks and tests the package against each official tag.
+
 ### When to choose it
 
 Choose it when an agent writes test output, logs, dumps, or scratch scripts and they must not land on the desktop, in Downloads, in the system temp directory, or on the system drive of a project stored on another volume; and when a deletion should be recoverable. Avoid it when the workspace itself lives in a directory the rules treat as junk, because every write outside the project root there is refused until `extraAllowed` or `deleteAllowRoots` names it.

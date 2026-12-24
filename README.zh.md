@@ -36,6 +36,10 @@ kind: "package-reference"
 
 随附 profile 都不选它。其余无需接线：插件注入 `tools`、`systemPrompt` 与 `workingDirectory`，Config schema 提供全部默认值。
 
+### 兼容性
+
+本包声明的 peer 范围同时覆盖官方 DSH 标签（`0.3.0-rc.4`、`0.3.0-rc.5`、`0.4.0-alpha.1`）与 DSHU 分支（`deepseek-harness-uncensored`，`0.3.0-rc.4`）。上游 DSH 把工具调用的目标字段改名为 `exec.host`，DSHU 保留 `exec.environment`；guard 读取宿主实际设置的那个字段，因此在两种运行时都能识别远端调用。独立仓库提供 `pnpm run check:dsh-versions`，会对每个官方标签做类型检查与测试。
+
 ### 何时选择
 
 当 agent 写的测试输出、日志、转储或草稿脚本不能落在桌面、下载、系统临时目录，也不能在项目位于其他卷时落进系统盘，且删除应当可还原时，选择它。当工作区本身就位于规则视为垃圾的目录里时避免使用，因为在那里项目根之外的每次写入都会被拒绝，直到 `extraAllowed` 或 `deleteAllowRoots` 点名该目录。
