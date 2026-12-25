@@ -12,7 +12,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { extractTextContent } from '@deepseek-ai/dsh-llm/message'
 import type { Session } from '@deepseek-ai/dsh-session'
 import type { PreToolDecision, ToolExecution } from '@deepseek-ai/dsh-tools'
-import { draftName, pathList, resolveConfig } from './config.ts'
+import { draftName, pathList, resolveConfig, tempName } from './config.ts'
 import type { GuardConfig } from './config.ts'
 import { findDeletes } from './delete.ts'
 import type { DeleteAction } from './delete.ts'
@@ -89,8 +89,9 @@ function directDeleteRoots(config: GuardConfig, projectRoot: string | null): str
   const roots: string[] = []
   if (config.deleteAllowTemp && projectRoot !== null) {
     const realProject = realLocation(projectRoot)
-    const draft = draftDir(projectRoot, draftName(config.draftDir))
-    const candidates = [path.join(resolvePath(projectRoot), 'Temp'), draft.ok ? draft.dir : null]
+    const temp = tempName(config.tempDir)
+    const draft = draftDir(projectRoot, draftName(config.draftDir, temp))
+    const candidates = [path.join(resolvePath(projectRoot), temp), draft.ok ? draft.dir : null]
     for (const candidate of candidates) {
       if (candidate !== null && isInside(realLocation(candidate), realProject)) roots.push(candidate)
     }
@@ -137,8 +138,9 @@ function classifyDelete(projectRoot: string | null, deletion: DeleteAction, conf
  * @returns the refusal text.
  */
 function deleteReason(projectRoot: string | null, deletion: DeleteAction, verdict: DeleteVerdict, config: GuardConfig): string {
-  const draft = projectRoot === null ? null : draftDir(projectRoot, draftName(config.draftDir))
-  const draftPath = draft?.ok ? draft.dir : '<project>/Temp/draft'
+  const temp = tempName(config.tempDir)
+  const draft = projectRoot === null ? null : draftDir(projectRoot, draftName(config.draftDir, temp))
+  const draftPath = draft?.ok ? draft.dir : `<project>/${temp}/draft`
   const where = verdict.outside.length > 0
     ? verdict.outside.map(item => path.basename(item) || item).join('、')
     : verdict.unresolved.join('、')
@@ -155,16 +157,18 @@ function deleteReason(projectRoot: string | null, deletion: DeleteAction, verdic
  * @param result - classification verdict.
  * @param label - what was being written.
  * @param remote - whether the call targets a remote environment.
+ * @param tempDir - scratch directory name relative to the project root.
  * @returns the refusal text.
  */
-function writeDenyReason(result: ClassifyResult, label: string, remote: boolean): string {
-  const layout = result.projectRoot === null ? null : tmpLayout(result.projectRoot)
-  const where = layout === null ? '<project>/Temp/' : `${layout.tmp}/{tests,scripts,cache,out}`
+function writeDenyReason(result: ClassifyResult, label: string, remote: boolean, configuredTemp: string): string {
+  const tempDir = tempName(configuredTemp)
+  const layout = result.projectRoot === null ? null : tmpLayout(result.projectRoot, tempDir)
+  const where = layout === null ? `<project>/${tempDir}/` : `${layout.tmp}/{tests,scripts,cache,out}`
   const reasons = result.reasons.length > 0 ? result.reasons.join('；') : 'outside project root'
   const advice = layout !== null
     ? `改写到 ${where} 后重试；一次性文件用完即可删除，正式产物留在项目树里。`
     : remote
-      ? '这是远端环境，只拦桌面、下载、系统临时目录这类垃圾目录。换一个不在这些目录里的落点（例如项目里的 Temp/），不要原样重试。'
+      ? `这是远端环境，只拦桌面、下载、系统临时目录这类垃圾目录。换一个不在这些目录里的落点（例如项目里的 ${tempDir}/），不要原样重试。`
       : '没有可核实的项目根：先进入一个会话工作目录，或请用户点名一个具体的绝对路径。'
   return [
     `C盘防垃圾：拒绝写入 ${label}（${result.path}）。`,
@@ -181,8 +185,9 @@ function writeDenyReason(result: ClassifyResult, label: string, remote: boolean)
  * @returns the refusal text.
  */
 function removeDenyReason(target: string, projectRoot: string | null, config: GuardConfig): string {
-  const draft = projectRoot === null ? null : draftDir(projectRoot, draftName(config.draftDir))
-  const draftPath = draft?.ok ? draft.dir : '<project>/Temp/draft'
+  const temp = tempName(config.tempDir)
+  const draft = projectRoot === null ? null : draftDir(projectRoot, draftName(config.draftDir, temp))
+  const draftPath = draft?.ok ? draft.dir : `<project>/${temp}/draft`
   return [
     `C盘瘦身：拒绝直接删除文件 ${target}。`,
     '删除一律先进回收站。改用 trash 工具（paths 传目标路径），误删可还原。',
@@ -294,7 +299,7 @@ function checkWrites(
       remote: run.remote,
       remoteRoot: run.remoteRoot ?? undefined,
     })
-    if (!result.allowed) return writeDenyReason(result, label, run.remote)
+    if (!result.allowed) return writeDenyReason(result, label, run.remote, run.config.tempDir)
   }
   return null
 }

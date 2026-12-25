@@ -42,8 +42,8 @@ Nothing else needs wiring: the plugin injects `tools`, `systemPrompt`, and `work
 
 | Tool | Purpose |
 | --- | --- |
-| `project_root` | Reports the project root and its Temp layout. |
-| `tmp_layout` | Reports the recommended `PROJECT/Temp/{tests,scripts,cache,out}` folders without creating anything. |
+| `project_root` | Reports the project root and its scratch layout (folder name set by `tempDir`, default `Temp`). |
+| `tmp_layout` | Reports the recommended `PROJECT/<tempDir>/{tests,scripts,cache,out}` folders without creating anything. |
 | `check_path` | Classifies one write destination. Read `allowed`, not `ok`: `ok` only says the classification ran. |
 | `temp_env` | Renders TMP, TEMP, and cache assignments for powershell, cmd, bash, or json. |
 | `draft_dir` | Returns, and by default creates, the task's draft folder. |
@@ -61,7 +61,8 @@ Nothing else needs wiring: the plugin injects `tools`, `systemPrompt`, and `work
 | `guardDelete` | `true` | Reject direct deletions outside the allowed roots. |
 | `deleteAllowTemp` | `true` | Allow direct deletion inside the project Temp and draft folder. |
 | `deleteAllowRoots` | `''` | Extra roots where direct deletion is allowed; one absolute path per line or `;`-separated. |
-| `draftDir` | `Temp/draft` | Draft folder relative to the project root. |
+| `tempDir` | `Temp` | Scratch directory name relative to the project root; rename it when `Temp` does not fit the project. |
+| `draftDir` | `<tempDir>/draft` | Draft folder relative to the project root. |
 | `extraAllowed` | `''` | Extra roots where writes are allowed; one absolute path per line or `;`-separated. |
 | `healthEveryDays` | `30` | Health checkup interval in days (1–365). |
 | `healthMinMB` | `100` | Minimum directory size the health check reports, in MB. |
@@ -105,7 +106,7 @@ Upstream DSH renamed the tool-call target field to `exec.host`; DSHU keeps `exec
 - **Remote environments with a reported working directory** — when the environment target names a `cwd`, paths under it count as the project root and the remote system and media directories are refused; without a reported directory only junk rules apply.
 - **Windows trash without PowerShell** — the Recycle Bin is written directly (`$I`/`$R` entries) when PowerShell or the VisualBasic file API is unavailable; when the Recycle Bin cannot be written the path lands in the fallback trash directory.
 - **Fallback trash retention is opt-in by value** — `health` prunes fallback-trash batches older than `trashRetentionDays` (default 30); `0` keeps them forever and `health` still reports their size.
-- **The draft folder must stay inside the project** — `draftDir` values that are absolute or escape the root fall back to `Temp/draft`, and the fallback shows as a configuration warning in the path context and in `draft_dir` output.
+- **Scratch and draft folders must stay inside the project** — `tempDir` and `draftDir` values that are absolute or escape the root fall back to `Temp` and `<tempDir>/draft`, and the fallback shows as a configuration warning in the path context and in `draft_dir` output.
 
 ## Development
 

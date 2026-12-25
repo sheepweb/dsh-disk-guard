@@ -72,9 +72,10 @@ export declare function safeAllowedRoot(input: string, context?: EvalContext): s
 /**
  * The project-local scratch layout under a project root.
  * @param projectRoot - absolute project root.
+ * @param tempDir - scratch directory name relative to the root (default `Temp`).
  * @returns the Temp directory and its four subdirectories.
  */
-export declare function tmpLayout(projectRoot: string): {
+export declare function tmpLayout(projectRoot: string, tempDir?: string): {
     tmp: string;
     tests: string;
     scripts: string;
@@ -83,11 +84,12 @@ export declare function tmpLayout(projectRoot: string): {
 };
 /**
  * Environment assignments that redirect temp files and tool caches into the project Temp.
- * @param options - project root.
+ * @param options - project root and scratch directory name.
  * @returns variable name to value.
  */
 export declare function envAssignments(options: {
     projectRoot: string;
+    tempDir?: string;
 }): Record<string, string>;
 /**
  * The default env script dialect for this platform.

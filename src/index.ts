@@ -13,7 +13,7 @@ import type {} from '@deepseek-ai/dsh-settings'
 import type {} from '@deepseek-ai/dsh-skill'
 import type {} from '@deepseek-ai/dsh-system-prompt'
 import type {} from '@deepseek-ai/dsh-working-directory'
-import { clampNumber, draftDirFellBack, draftName, resolveConfig } from './config.ts'
+import { clampNumber, draftDirFellBack, draftName, resolveConfig, tempDirFellBack, tempName } from './config.ts'
 import { tmpLayout } from './guard.ts'
 import { installIntercept } from './intercept.ts'
 import { draftDir } from './paths.ts'
@@ -51,8 +51,10 @@ export interface Config {
   deleteAllowTemp?: Volatile<boolean>
   /** Extra roots where direct deletion is allowed: one absolute path per line, or separated by semicolons. */
   deleteAllowRoots?: Volatile<string>
-  /** Draft folder relative to the project root (default `Temp/draft`). */
+  /** Draft folder relative to the project root (default `<tempDir>/draft`). */
   draftDir?: Volatile<string>
+  /** Scratch directory name relative to the project root (default `Temp`). */
+  tempDir?: Volatile<string>
   /** Extra roots where writes are allowed: one absolute path per line, or separated by semicolons. */
   extraAllowed?: Volatile<string>
   /** Health checkup interval in days (1–365, default 30). */
@@ -73,6 +75,7 @@ export interface ConfigInput {
   deleteAllowTemp?: boolean
   deleteAllowRoots?: string
   draftDir?: string
+  tempDir?: string
   extraAllowed?: string
   healthEveryDays?: number
   healthMinMB?: number
@@ -87,7 +90,8 @@ export const Config: z<ConfigInput, Config> = z.object({
   guardDelete: z.boolean().default(true).volatile(),
   deleteAllowTemp: z.boolean().default(true).volatile(),
   deleteAllowRoots: z.string().default('').volatile(),
-  draftDir: z.string().default('Temp/draft').volatile(),
+  draftDir: z.string().default('').volatile(),
+  tempDir: z.string().default('Temp').volatile(),
   extraAllowed: z.string().default('').volatile(),
   healthEveryDays: z.number().step(1).min(1).max(365).default(30).volatile(),
   healthMinMB: z.number().min(0).max(1_000_000).default(100).volatile(),
@@ -113,7 +117,10 @@ export function apply(ctx: Context, config: Config): void {
     name: RULES_SECTION_NAME,
     order: RULES_SECTION_ORDER,
     interpolate: false,
-    text: () => rulesText(clampNumber(resolveConfig(config).healthEveryDays, 30, 1, 365)),
+    text: () => {
+      const values = resolveConfig(config)
+      return rulesText(clampNumber(values.healthEveryDays, 30, 1, 365), tempName(values.tempDir))
+    },
     replacement: RULES_REPLACEMENT,
     retirement: RULES_RETIREMENT,
   })
@@ -130,15 +137,21 @@ export function apply(ctx: Context, config: Config): void {
       const projectRoot = ctx.workingDirectory.get(session)
       const everyDays = clampNumber(values.healthEveryDays, 30, 1, 365)
       const verdict = checkupDue(Date.now(), everyDays)
-      const draft = draftDir(projectRoot, draftName(values.draftDir))
+      const temp = tempName(values.tempDir)
+      const draft = draftDir(projectRoot, draftName(values.draftDir, temp))
+      const warnings: string[] = []
+      if (tempDirFellBack(values.tempDir)) {
+        warnings.push(`tempDir「${values.tempDir.trim()}」无效（须为项目内的相对路径），已退回默认 ${temp}。`)
+      }
+      if (draftDirFellBack(values.draftDir)) {
+        warnings.push(`draftDir「${values.draftDir.trim()}」无效（须为项目内的相对路径），已退回默认 ${draftName(values.draftDir, temp)}。`)
+      }
       return pathsContextText({
         projectRoot,
-        temp: tmpLayout(projectRoot).tmp,
+        temp: tmpLayout(projectRoot, temp).tmp,
         draft: draft.ok ? draft.dir : null,
         checkup: verdict.due ? { days: verdict.days, everyDays } : null,
-        draftWarning: draftDirFellBack(values.draftDir)
-          ? `draftDir「${values.draftDir.trim()}」无效（须为项目内的相对路径），已退回默认 Temp/draft。`
-          : null,
+        draftWarning: warnings.length === 0 ? null : warnings.join(' '),
       })
     },
   })

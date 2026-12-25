@@ -22,9 +22,10 @@ export declare const RULES_RETIREMENT = "The disk-guard plugin was unloaded; its
  * Build the merged rules text: the five disk rules from the old disk-diet
  * plugin and the project junk-file discipline from the old file guard.
  * @param healthEveryDays - configured checkup interval in days.
+ * @param tempDir - scratch directory name relative to the project root.
  * @returns the section text.
  */
-export declare function rulesText(healthEveryDays: number): string;
+export declare function rulesText(healthEveryDays: number, tempDir?: string): string;
 /** Per-session facts the path context renders. */
 export interface PathsContextInput {
     /** Absolute project root of the session, or null when no session is attached. */

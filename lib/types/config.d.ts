@@ -15,6 +15,7 @@ export interface GuardConfig {
     deleteAllowTemp: boolean;
     deleteAllowRoots: string;
     draftDir: string;
+    tempDir: string;
     extraAllowed: string;
     healthEveryDays: number;
     healthMinMB: number;
@@ -43,15 +44,30 @@ export declare function pathList(raw: string | undefined): string[];
  */
 export declare function clampNumber(raw: number | undefined, fallback: number, min: number, max: number): number;
 /**
- * The configured draft folder, falling back to the default when the value would
- * leave the project (absolute path or `..`).
- * @param configured - configured `draftDir`.
+ * The configured scratch directory name, relative to the project root. Empty
+ * selects `Temp`; an absolute path or `..` also falls back to `Temp`.
+ * @param configured - configured `tempDir`.
  * @returns a project-relative directory name.
  */
-export declare function draftName(configured: string | undefined): string;
+export declare function tempName(configured: string | undefined): string;
+/**
+ * Whether a configured `tempDir` was rejected because it is absolute or
+ * escapes the project root, so the default `Temp` is used instead.
+ * @param configured - configured `tempDir`.
+ * @returns whether the value fell back to the default.
+ */
+export declare function tempDirFellBack(configured: string | undefined): boolean;
+/**
+ * The configured draft folder, relative to the project root. Empty selects
+ * `<tempDir>/draft`; an absolute path or `..` also falls back to that default.
+ * @param configured - configured `draftDir`.
+ * @param tempDir - resolved scratch directory name.
+ * @returns a project-relative directory name.
+ */
+export declare function draftName(configured: string | undefined, tempDir?: string): string;
 /**
  * Whether a configured `draftDir` was rejected because it is absolute or
- * escapes the project root, so the default `Temp/draft` is used instead.
+ * escapes the project root, so the default `<tempDir>/draft` is used instead.
  * @param configured - configured `draftDir`.
  * @returns whether the value fell back to the default.
  */

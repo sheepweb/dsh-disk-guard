@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { clampNumber, draftDirFellBack, draftName, pathList } from '../src/config.ts'
+import { clampNumber, draftDirFellBack, draftName, pathList, tempDirFellBack, tempName } from '../src/config.ts'
 import { DAY_MS, checkupDue, readState, stateFile, writeState } from '../src/state.ts'
 
 describe('config helpers', () => {
@@ -30,6 +30,18 @@ describe('config helpers', () => {
     expect(draftDirFellBack('Temp/work')).toBe(false)
     expect(draftDirFellBack('../evil')).toBe(true)
     expect(draftDirFellBack('/absolute')).toBe(true)
+  })
+
+  it('resolves a configured tempDir and derives the default draft folder from it', () => {
+    expect(tempName(undefined)).toBe('Temp')
+    expect(tempName('_scratch')).toBe('_scratch')
+    expect(tempName('../evil')).toBe('Temp')
+    expect(tempName('/absolute')).toBe('Temp')
+    expect(tempDirFellBack('_scratch')).toBe(false)
+    expect(tempDirFellBack('../evil')).toBe(true)
+    expect(draftName('', '_scratch')).toBe(path.join('_scratch', 'draft'))
+    expect(draftName(undefined, '_scratch')).toBe(path.join('_scratch', 'draft'))
+    expect(draftName('Temp/work', '_scratch')).toBe(path.join('Temp', 'work'))
   })
 })
 

@@ -19,6 +19,7 @@ export interface DiskGuardSettings {
   deleteAllowTemp?: boolean
   deleteAllowRoots?: string
   draftDir?: string
+  tempDir?: string
   extraAllowed?: string
   healthEveryDays?: number
   healthMinMB?: number
@@ -34,6 +35,7 @@ export interface DiskGuardFormState extends SettingsFormShell {
   deleteAllowTemp: SettingsFieldState
   deleteAllowRoots: SettingsFieldState
   draftDir: SettingsFieldState
+  tempDir: SettingsFieldState
   extraAllowed: SettingsFieldState
   healthEveryDays: SettingsFieldState
   healthMinMB: SettingsFieldState
@@ -75,6 +77,7 @@ export class DiskGuardForm {
       settingsBooleanField('deleteAllowTemp'),
       settingsTextField('deleteAllowRoots'),
       settingsTextField('draftDir'),
+      settingsTextField('tempDir'),
       settingsTextField('extraAllowed'),
       settingsNumberField('healthEveryDays'),
       settingsNumberField('healthMinMB'),
@@ -89,6 +92,7 @@ export class DiskGuardForm {
       deleteAllowTemp: this.form.field('deleteAllowTemp'),
       deleteAllowRoots: this.form.field('deleteAllowRoots'),
       draftDir: this.form.field('draftDir'),
+      tempDir: this.form.field('tempDir'),
       extraAllowed: this.form.field('extraAllowed'),
       healthEveryDays: this.form.field('healthEveryDays'),
       healthMinMB: this.form.field('healthMinMB'),

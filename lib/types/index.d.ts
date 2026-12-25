@@ -26,8 +26,10 @@ export interface Config {
     deleteAllowTemp?: Volatile<boolean>;
     /** Extra roots where direct deletion is allowed: one absolute path per line, or separated by semicolons. */
     deleteAllowRoots?: Volatile<string>;
-    /** Draft folder relative to the project root (default `Temp/draft`). */
+    /** Draft folder relative to the project root (default `<tempDir>/draft`). */
     draftDir?: Volatile<string>;
+    /** Scratch directory name relative to the project root (default `Temp`). */
+    tempDir?: Volatile<string>;
     /** Extra roots where writes are allowed: one absolute path per line, or separated by semicolons. */
     extraAllowed?: Volatile<string>;
     /** Health checkup interval in days (1–365, default 30). */
@@ -47,6 +49,7 @@ export interface ConfigInput {
     deleteAllowTemp?: boolean;
     deleteAllowRoots?: string;
     draftDir?: string;
+    tempDir?: string;
     extraAllowed?: string;
     healthEveryDays?: number;
     healthMinMB?: number;

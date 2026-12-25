@@ -398,10 +398,14 @@ function safeRelativeTo(target: string, root: string): boolean {
 /**
  * The project-local scratch layout under a project root.
  * @param projectRoot - absolute project root.
+ * @param tempDir - scratch directory name relative to the root (default `Temp`).
  * @returns the Temp directory and its four subdirectories.
  */
-export function tmpLayout(projectRoot: string): { tmp: string; tests: string; scripts: string; cache: string; out: string } {
-  const tmp = path.join(resolvePath(projectRoot), TMP_DIRNAME)
+export function tmpLayout(
+  projectRoot: string,
+  tempDir: string = TMP_DIRNAME,
+): { tmp: string; tests: string; scripts: string; cache: string; out: string } {
+  const tmp = path.join(resolvePath(projectRoot), tempDir)
   return {
     tmp,
     tests: path.join(tmp, 'tests'),
@@ -413,11 +417,11 @@ export function tmpLayout(projectRoot: string): { tmp: string; tests: string; sc
 
 /**
  * Environment assignments that redirect temp files and tool caches into the project Temp.
- * @param options - project root.
+ * @param options - project root and scratch directory name.
  * @returns variable name to value.
  */
-export function envAssignments(options: { projectRoot: string }): Record<string, string> {
-  const layout = tmpLayout(options.projectRoot)
+export function envAssignments(options: { projectRoot: string; tempDir?: string }): Record<string, string> {
+  const layout = tmpLayout(options.projectRoot, options.tempDir)
   const ephemeral = layout.tmp
   const cache = layout.cache
   return {

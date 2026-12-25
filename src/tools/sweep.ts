@@ -6,7 +6,7 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool, ToolArgsError } from '@deepseek-ai/dsh-tools'
-import { draftName, resolveConfig } from '../config.ts'
+import { draftName, resolveConfig, tempName } from '../config.ts'
 import type { Config } from '../index.ts'
 import { humanSize, resolvePath } from '../paths.ts'
 import { SWEEP_KINDS, scanSweep } from '../scan.ts'
@@ -112,7 +112,7 @@ export function registerSweepTool(ctx: Context, config: Config): void {
       const include = Array.isArray(args.include)
         ? args.include.filter(kind => (SWEEP_KINDS as readonly string[]).includes(kind))
         : [...SWEEP_KINDS]
-      const scan = await scanSweep(root, { include, draftName: draftName(values.draftDir) })
+      const scan = await scanSweep(root, { include, draftName: draftName(values.draftDir, tempName(values.tempDir)) })
       const apply = args.apply === true
       if (!apply) {
         return {

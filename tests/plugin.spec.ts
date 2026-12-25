@@ -183,6 +183,25 @@ describe('prompt contributions', () => {
     expect(draft.value).toMatchObject({ relative: path.join('Temp', 'draft') })
     expect((draft.value as { warning: string }).warning).toContain('draftDir')
   })
+
+  it('uses a configured tempDir for the layout, the rules, and the default draft folder', async () => {
+    const f = await setup({ tempDir: '_scratch' })
+    const layout = await call(f, 'tmp_layout', {})
+    expect(layout.value).toMatchObject({ layout: { tmp: path.join(f.project, '_scratch') } })
+    const draft = await call(f, 'draft_dir', {})
+    expect(draft.value).toMatchObject({ relative: path.join('_scratch', 'draft') })
+    const assembly = await f.ctx.systemPrompt.assemble({ session: f.agent.session })
+    expect(renderPrompt(assembly)).toContain('<project>/_scratch/{tests,scripts,cache,out}')
+    expect(renderContextSnapshot(assembly)).toContain(path.join(f.project, '_scratch'))
+  })
+
+  it('surfaces an invalid tempDir instead of falling back silently', async () => {
+    const f = await setup({ tempDir: '../outside' })
+    const assembly = await f.ctx.systemPrompt.assemble({ session: f.agent.session })
+    expect(renderContextSnapshot(assembly)).toContain('tempDir')
+    const layout = await call(f, 'tmp_layout', {})
+    expect(layout.value).toMatchObject({ layout: { tmp: path.join(f.project, 'Temp') } })
+  })
 })
 
 describe('skill and tools', () => {

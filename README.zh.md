@@ -42,8 +42,8 @@ dsh plugin add github:sheepweb/dsh-disk-guard
 
 | 工具 | 用途 |
 | --- | --- |
-| `project_root` | 报出项目根及其 Temp 布局。 |
-| `tmp_layout` | 报出推荐的 `PROJECT/Temp/{tests,scripts,cache,out}` 目录，不创建任何文件。 |
+| `project_root` | 报出项目根及其暂存目录布局（目录名由 `tempDir` 设置，缺省 `Temp`）。 |
+| `tmp_layout` | 报出推荐的 `PROJECT/<tempDir>/{tests,scripts,cache,out}` 目录，不创建任何文件。 |
 | `check_path` | 给一个写入落点分类。看 `allowed`，不要看 `ok`：`ok` 只表示分类跑完了。 |
 | `temp_env` | 为 powershell、cmd、bash 或 json 渲染 TMP、TEMP 与缓存赋值脚本。 |
 | `draft_dir` | 返回（并缺省创建）该任务的草稿夹。 |
@@ -61,7 +61,8 @@ dsh plugin add github:sheepweb/dsh-disk-guard
 | `guardDelete` | `true` | 拒绝白名单之外的直接删除。 |
 | `deleteAllowTemp` | `true` | 允许在项目 Temp 与草稿夹内直接删除。 |
 | `deleteAllowRoots` | `''` | 额外允许直接删除的根；每行一个绝对路径，或用 `;` 分隔。 |
-| `draftDir` | `Temp/draft` | 相对项目根的草稿夹。 |
+| `tempDir` | `Temp` | 相对项目根的暂存目录名；`Temp` 不合项目习惯时可改名。 |
+| `draftDir` | `<tempDir>/draft` | 相对项目根的草稿夹。 |
 | `extraAllowed` | `''` | 额外允许写入的根；每行一个绝对路径，或用 `;` 分隔。 |
 | `healthEveryDays` | `30` | 体检间隔天数（1–365）。 |
 | `healthMinMB` | `100` | 体检报告的最小目录体积（MB）。 |
@@ -105,7 +106,7 @@ dsh plugin add github:sheepweb/dsh-disk-guard
 - **远端环境在报告工作目录时可用** — 环境目标带 `cwd` 时，其下的路径算作项目根，远端系统目录与媒体目录会被拒绝；没有报告目录时只保留垃圾规则。
 - **Windows 无 PowerShell 时的回收站** — PowerShell 或 VisualBasic 文件 API 不可用时，直接写回收站的 `$I`/`$R` 条目；回收站写不进时路径落进兜底回收站目录。
 - **兜底回收站按配置保留** — `health` 清理超过 `trashRetentionDays`（缺省 30 天）的批次；`0` 表示永久保留，`health` 仍会报告其大小。
-- **草稿夹必须留在项目内** — 绝对路径或逃出项目根的 `draftDir` 会退回 `Temp/draft`，并在路径上下文与 `draft_dir` 输出里给出配置警告。
+- **暂存目录与草稿夹必须留在项目内** — 绝对路径或逃出项目根的 `tempDir`、`draftDir` 会分别退回 `Temp` 与 `<tempDir>/draft`，并在路径上下文与 `draft_dir` 输出里给出配置警告。
 
 ## 开发
 

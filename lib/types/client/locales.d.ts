@@ -3,7 +3,7 @@ import type { SettingsFormLabels } from '@deepseek-ai/dsh-client-ui-primitives/c
 /** Dictionary namespace owned by this plugin. */
 export declare const NS = "settings.diskGuard";
 /** Locale keys the page renders. */
-export type DiskGuardLocaleKey = 'title' | 'summary' | 'guardWrite' | 'guardWriteHint' | 'guardShell' | 'guardShellHint' | 'guardDelete' | 'guardDeleteHint' | 'deleteAllowTemp' | 'deleteAllowTempHint' | 'deleteAllowRoots' | 'deleteAllowRootsHint' | 'draftDir' | 'draftDirHint' | 'extraAllowed' | 'extraAllowedHint' | 'healthEveryDays' | 'healthEveryDaysHint' | 'healthMinMB' | 'healthMinMBHint' | 'trashDir' | 'trashDirHint' | 'trashRetentionDays' | 'trashRetentionDaysHint' | 'overridden' | 'reset' | 'readOnly' | 'unavailable' | 'save' | 'saving' | 'saveFailed' | 'invalidNumber';
+export type DiskGuardLocaleKey = 'title' | 'summary' | 'guardWrite' | 'guardWriteHint' | 'guardShell' | 'guardShellHint' | 'guardDelete' | 'guardDeleteHint' | 'deleteAllowTemp' | 'deleteAllowTempHint' | 'deleteAllowRoots' | 'deleteAllowRootsHint' | 'tempDir' | 'tempDirHint' | 'draftDir' | 'draftDirHint' | 'extraAllowed' | 'extraAllowedHint' | 'healthEveryDays' | 'healthEveryDaysHint' | 'healthMinMB' | 'healthMinMBHint' | 'trashDir' | 'trashDirHint' | 'trashRetentionDays' | 'trashRetentionDaysHint' | 'overridden' | 'reset' | 'readOnly' | 'unavailable' | 'save' | 'saving' | 'saveFailed' | 'invalidNumber';
 /** English copy. */
 export declare const en: Record<DiskGuardLocaleKey, string>;
 /** Simplified Chinese copy. */

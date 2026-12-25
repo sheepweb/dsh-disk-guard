@@ -9,6 +9,7 @@ export interface DiskGuardSettings {
     deleteAllowTemp?: boolean;
     deleteAllowRoots?: string;
     draftDir?: string;
+    tempDir?: string;
     extraAllowed?: string;
     healthEveryDays?: number;
     healthMinMB?: number;
@@ -23,6 +24,7 @@ export interface DiskGuardFormState extends SettingsFormShell {
     deleteAllowTemp: SettingsFieldState;
     deleteAllowRoots: SettingsFieldState;
     draftDir: SettingsFieldState;
+    tempDir: SettingsFieldState;
     extraAllowed: SettingsFieldState;
     healthEveryDays: SettingsFieldState;
     healthMinMB: SettingsFieldState;

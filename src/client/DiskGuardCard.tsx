@@ -109,6 +109,8 @@ export function DiskGuardCard(props: DiskGuardCardProps) {
         numeric={false} disabled={disabled} t={t} edit={props.edit} reset={props.resetField} />
       <ValueRow field="deleteAllowRoots" value={state.deleteAllowRoots} label={t('deleteAllowRoots')}
         hint={t('deleteAllowRootsHint')} numeric={false} disabled={disabled} t={t} edit={props.edit} reset={props.resetField} />
+      <ValueRow field="tempDir" value={state.tempDir} label={t('tempDir')} hint={t('tempDirHint')}
+        numeric={false} disabled={disabled} t={t} edit={props.edit} reset={props.resetField} />
       <ValueRow field="draftDir" value={state.draftDir} label={t('draftDir')} hint={t('draftDirHint')}
         numeric={false} disabled={disabled} t={t} edit={props.edit} reset={props.resetField} />
       <ValueRow field="trashDir" value={state.trashDir} label={t('trashDir')} hint={t('trashDirHint')}
