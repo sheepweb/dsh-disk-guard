@@ -7,10 +7,11 @@
  */
 import type { Context } from '@deepseek-ai/cordis';
 import type { ToolExecution } from '@deepseek-ai/dsh-tools';
+import type { GuardConfig } from './config.ts';
 import type { Config } from './index.ts';
 /** What the call evaluation needs from the tool environment. */
 interface GuardRun {
-    config: Config;
+    config: GuardConfig;
     projectRoot: string | null;
     remote: boolean;
     /** Remote working directory reported by the environment target, when it names one. */

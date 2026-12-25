@@ -6,7 +6,7 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool, ToolArgsError } from '@deepseek-ai/dsh-tools'
-import { pathList } from '../config.ts'
+import { pathList, resolveConfig } from '../config.ts'
 import { classify, defaultShell, envAssignments, formatEnv, tmpLayout } from '../guard.ts'
 import type { EnvDialect } from '../guard.ts'
 import type { Config } from '../index.ts'
@@ -137,9 +137,10 @@ export function registerFsInfoTools(ctx: Context, config: Config): void {
     execute(args, exec) {
       if (args.path.trim() === '') throw new ToolArgsError(['path must be a non-empty string'])
       const projectRoot = requireRoot(ctx, args.root, exec)
+      const values = resolveConfig(config)
       const result = classify(args.path, projectRoot, {
         explicit: args.explicit === true,
-        extraRoots: pathList(config.extraAllowed),
+        extraRoots: pathList(values.extraAllowed),
       })
       return Promise.resolve({ allowed: result.allowed, path: result.path, projectRoot: result.projectRoot, reasons: result.reasons })
     },

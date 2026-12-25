@@ -12,7 +12,8 @@ import type { Context } from '@deepseek-ai/cordis'
 import { extractTextContent } from '@deepseek-ai/dsh-llm/message'
 import type { Session } from '@deepseek-ai/dsh-session'
 import type { PreToolDecision, ToolExecution } from '@deepseek-ai/dsh-tools'
-import { draftName, pathList } from './config.ts'
+import { draftName, pathList, resolveConfig } from './config.ts'
+import type { GuardConfig } from './config.ts'
 import { findDeletes } from './delete.ts'
 import type { DeleteAction } from './delete.ts'
 import { classify, tmpLayout } from './guard.ts'
@@ -33,7 +34,7 @@ interface DeleteVerdict {
 
 /** What the call evaluation needs from the tool environment. */
 interface GuardRun {
-  config: Config
+  config: GuardConfig
   projectRoot: string | null
   remote: boolean
   /** Remote working directory reported by the environment target, when it names one. */
@@ -84,9 +85,9 @@ function stringAt(input: Readonly<Record<string, unknown>>, key: string): string
  * @param projectRoot - session project root, or null.
  * @returns absolute allowed roots.
  */
-function directDeleteRoots(config: Config, projectRoot: string | null): string[] {
+function directDeleteRoots(config: GuardConfig, projectRoot: string | null): string[] {
   const roots: string[] = []
-  if (config.deleteAllowTemp !== false && projectRoot !== null) {
+  if (config.deleteAllowTemp && projectRoot !== null) {
     const realProject = realLocation(projectRoot)
     const draft = draftDir(projectRoot, draftName(config.draftDir))
     const candidates = [path.join(resolvePath(projectRoot), 'Temp'), draft.ok ? draft.dir : null]
@@ -105,7 +106,7 @@ function directDeleteRoots(config: Config, projectRoot: string | null): string[]
  * @param config - plugin config.
  * @returns the offending targets, or null when every target is allowed.
  */
-function classifyDelete(projectRoot: string | null, deletion: DeleteAction, config: Config): DeleteVerdict | null {
+function classifyDelete(projectRoot: string | null, deletion: DeleteAction, config: GuardConfig): DeleteVerdict | null {
   const allowed = directDeleteRoots(config, projectRoot).map(root => realLocation(root))
   const base = projectRoot ?? process.cwd()
   const targets = deletion.targets.length > 0
@@ -135,7 +136,7 @@ function classifyDelete(projectRoot: string | null, deletion: DeleteAction, conf
  * @param config - plugin config.
  * @returns the refusal text.
  */
-function deleteReason(projectRoot: string | null, deletion: DeleteAction, verdict: DeleteVerdict, config: Config): string {
+function deleteReason(projectRoot: string | null, deletion: DeleteAction, verdict: DeleteVerdict, config: GuardConfig): string {
   const draft = projectRoot === null ? null : draftDir(projectRoot, draftName(config.draftDir))
   const draftPath = draft?.ok ? draft.dir : '<project>/Temp/draft'
   const where = verdict.outside.length > 0
@@ -179,7 +180,7 @@ function writeDenyReason(result: ClassifyResult, label: string, remote: boolean)
  * @param config - plugin config.
  * @returns the refusal text.
  */
-function removeDenyReason(target: string, projectRoot: string | null, config: Config): string {
+function removeDenyReason(target: string, projectRoot: string | null, config: GuardConfig): string {
   const draft = projectRoot === null ? null : draftDir(projectRoot, draftName(config.draftDir))
   const draftPath = draft?.ok ? draft.dir : '<project>/Temp/draft'
   return [
@@ -314,13 +315,13 @@ export function evaluateCall(exec: ToolExecution, run: GuardRun): string | null 
     const command = shellCommand(input)
     if (command === '') return null
     const shell = name === 'pwsh' ? 'powershell' : 'bash'
-    if (config.guardDelete !== false) {
+    if (config.guardDelete) {
       for (const deletion of findDeletes(command)) {
         const verdict = classifyDelete(resolvedRoot, deletion, config)
         if (verdict !== null) return deleteReason(resolvedRoot, deletion, verdict, config)
       }
     }
-    if (config.guardShell !== false) {
+    if (config.guardShell) {
       const targets = shellTargets(command)
       if (targets.length === 0) return null
       if (run.remote) return checkWrites(run, targets, shell, `${name} 命令的写入目标`)
@@ -334,7 +335,7 @@ export function evaluateCall(exec: ToolExecution, run: GuardRun): string | null 
   }
 
   if (name === 'remove_file') {
-    if (config.guardDelete === false) return null
+    if (!config.guardDelete) return null
     const target = cleanToken(stringAt(input, 'file_path'))
     if (target === '') return null
     const deletion: DeleteAction = { kind: 'remove_file', targets: [target], recursive: false, unresolved: [], text: name }
@@ -344,7 +345,7 @@ export function evaluateCall(exec: ToolExecution, run: GuardRun): string | null 
     return removeDenyReason(resolvedTarget, resolvedRoot, config)
   }
 
-  if (config.guardWrite === false) return null
+  if (!config.guardWrite) return null
 
   if (name === 'str_replace_editor') {
     if (stringAt(input, 'command') === 'view') return null
@@ -414,7 +415,7 @@ export function installIntercept(ctx: Context, config: Config): void {
     const remoteRoot = typeof cwd === 'string' && cwd.trim() !== '' ? cwd.trim() : null
     const root = remote ? null : sessionRoot(ctx, session)
     const refusal = evaluateCall(exec, {
-      config,
+      config: resolveConfig(config),
       projectRoot: root,
       remote,
       remoteRoot,

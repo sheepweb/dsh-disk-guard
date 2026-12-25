@@ -19,6 +19,8 @@
 
 打开 **设置 → 插件**，找到 **Disk Guard** 并启用。DSHU 随附该组合包，但默认关闭。
 
+这一行有自己的设置页：打开组合包详情页，在 disk-guard 这一行点 **配置**。Config 的每个字段都是 volatile 设置，保存后改动直接生效，不需要重载。
+
 ### 任意 DSH profile，从 GitHub 安装
 
 ```sh
@@ -34,7 +36,7 @@ dsh plugin add github:sheepweb/dsh-disk-guard
   name: '@deepseek-ai/dsh-disk-guard'
 ```
 
-其余无需接线：插件注入 `tools`、`systemPrompt` 与 `workingDirectory`，Config schema 提供全部默认值。
+其余无需接线：插件注入 `tools`、`systemPrompt` 与 `workingDirectory`，Config schema 提供全部默认值。每个字段都是 volatile 设置：可以在该行的设置页里改，也可以在 profile patch 里写。
 
 ## 工具
 
@@ -99,7 +101,6 @@ dsh plugin add github:sheepweb/dsh-disk-guard
 ## 限制
 
 - **只做静态启发式** — shell 解析认常见的删除与写入写法，包括嵌套 shell（`sh -c`、`pwsh -Command`、`cmd /c`）、`xargs`、`find -exec`，以及调用删除 API 的解释器单行脚本；不认识的命令形态仍会放行，真正的强制边界仍是 sandbox 与审批层。
-- **暂无设置页** — 配置通过 profile patch 编辑。
 - **没有宿主通知** — 定期体检是提示词上下文提醒，而非系统通知。
 - **远端环境在报告工作目录时可用** — 环境目标带 `cwd` 时，其下的路径算作项目根，远端系统目录与媒体目录会被拒绝；没有报告目录时只保留垃圾规则。
 - **Windows 无 PowerShell 时的回收站** — PowerShell 或 VisualBasic 文件 API 不可用时，直接写回收站的 `$I`/`$R` 条目；回收站写不进时路径落进兜底回收站目录。
@@ -116,7 +117,7 @@ pnpm run build
 pnpm run check:dsh-versions   # 官方 0.3.0-rc.4、0.3.0-rc.5、0.4.0-alpha.1
 ```
 
-`lib/` 是提交进仓库的构建产物，这样 git 安装无需构建步骤。改完 `src/` 后跑 `pnpm run build`，并把 `lib/` 与源码一起提交。
+`lib/` 是提交进仓库的构建产物，这样 git 安装无需构建步骤。改完 `src/` 后跑 `pnpm run build`，并把 `lib/` 与源码一起提交。构建产出两个包：Host 用的 `lib/index.js` 和浏览器半侧（这一行的设置页）用的 `lib/client.js`，后者包成页面模块加载器要的 lazy-CJS 工厂格式。
 
 插件入口是 [`src/index.ts`](src/index.ts)，只导出 `name`、`inject`、`Config` 与 `apply`。`apply` 里注册的一切都挂在插件 fiber 上，重载时自动撤销。
 
@@ -133,6 +134,7 @@ pnpm run check:dsh-versions   # 官方 0.3.0-rc.4、0.3.0-rc.5、0.4.0-alpha.1
 | [`src/state.ts`](src/state.ts) | 体检状态文件与到期判定。 |
 | [`src/skills.ts`](src/skills.ts) | 合并后的 `disk-guard` skill。 |
 | [`src/tools/`](src/tools/) | 九个 `defineTool` 注册。 |
+| [`src/client/`](src/client/) | 浏览器半侧：`DiskGuardCard` 与注册进 `plugins.row.config` 的暂存表单。 |
 
 ## 许可
 

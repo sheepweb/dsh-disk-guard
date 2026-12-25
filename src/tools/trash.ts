@@ -8,6 +8,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool, ToolArgsError } from '@deepseek-ai/dsh-tools'
+import { resolveConfig } from '../config.ts'
 import type { Config } from '../index.ts'
 import { dshHomeRoots, exists, homeDir, resolvePath } from '../paths.ts'
 import { fallbackTrashRoot, toTrash } from '../trash.ts'
@@ -173,7 +174,8 @@ export function registerTrashTool(ctx: Context, config: Config): void {
       if (paths.length > MAX_TRASH_BATCH) throw new ToolArgsError([`at most ${MAX_TRASH_BATCH} paths per call`])
       const resolvedRoot = resolveToolRoot(ctx, args.root, exec)
       const projectRoot = resolvedRoot.ok ? resolvedRoot.projectRoot : null
-      const trashRoot = fallbackTrashRoot(trashRootOverride(config.trashDir))
+      const values = resolveConfig(config)
+      const trashRoot = fallbackTrashRoot(trashRootOverride(values.trashDir))
       const guarded = guardedKeys(projectRoot, trashRoot)
       const refused: Refused[] = []
       const accepted: string[] = []
@@ -191,7 +193,7 @@ export function registerTrashTool(ctx: Context, config: Config): void {
         accepted.push(target)
       }
       const dryRun = args.dryRun === true
-      const results = await toTrash(accepted, { dryRun, trashRoot: trashRootOverride(config.trashDir) })
+      const results = await toTrash(accepted, { dryRun, trashRoot: trashRootOverride(values.trashDir) })
       const failed = [...refused, ...results.filter(item => !item.ok)]
       return {
         ok: failed.length === 0,

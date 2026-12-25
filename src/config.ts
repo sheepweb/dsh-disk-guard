@@ -4,7 +4,65 @@
  */
 
 import path from 'node:path'
+import type { Volatile } from '@deepseek-ai/cordis'
 import { DEFAULT_DRAFT_DIR } from './paths.ts'
+import type { Config } from './index.ts'
+
+/**
+ * Plain values of every Config field, captured once per operation. The Host
+ * passes volatile references to `apply`; this snapshot is what one tool call
+ * or one interception reads, so a settings change never tears a decision.
+ */
+export interface GuardConfig {
+  guardWrite: boolean
+  guardShell: boolean
+  guardDelete: boolean
+  deleteAllowTemp: boolean
+  deleteAllowRoots: string
+  draftDir: string
+  extraAllowed: string
+  healthEveryDays: number
+  healthMinMB: number
+  trashDir: string
+  trashRetentionDays: number
+}
+
+/**
+ * Read one Config field: a volatile reference from the Host loader, or the
+ * plain value a direct `ctx.plugin` call passes in tests.
+ * @param field - configured field.
+ * @param fallback - default used when the field is absent or undefined.
+ * @returns the current value.
+ */
+function readField<T>(field: Volatile<T> | T | undefined, fallback: T): T {
+  if (field === undefined) return fallback
+  if (typeof field === 'object' && field !== null && typeof (field as { get?: unknown }).get === 'function') {
+    const value = (field as Volatile<T>).get()
+    return value === undefined ? fallback : value as T
+  }
+  return field as T
+}
+
+/**
+ * Resolve every Config field into plain values.
+ * @param config - plugin config as `apply` received it.
+ * @returns the resolved values.
+ */
+export function resolveConfig(config: Config): GuardConfig {
+  return {
+    guardWrite: readField(config.guardWrite, true),
+    guardShell: readField(config.guardShell, true),
+    guardDelete: readField(config.guardDelete, true),
+    deleteAllowTemp: readField(config.deleteAllowTemp, true),
+    deleteAllowRoots: readField(config.deleteAllowRoots, ''),
+    draftDir: readField(config.draftDir, DEFAULT_DRAFT_DIR),
+    extraAllowed: readField(config.extraAllowed, ''),
+    healthEveryDays: readField(config.healthEveryDays, 30),
+    healthMinMB: readField(config.healthMinMB, 100),
+    trashDir: readField(config.trashDir, ''),
+    trashRetentionDays: readField(config.trashRetentionDays, 30),
+  }
+}
 
 /**
  * Split a configured path list on newlines and semicolons.

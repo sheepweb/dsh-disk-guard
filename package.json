@@ -19,6 +19,10 @@
       "types": "./lib/types/index.d.ts",
       "default": "./lib/index.js"
     },
+    "./client": {
+      "types": "./lib/types/client/index.d.ts",
+      "default": "./lib/client.js"
+    },
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./locale/*.json": "./locale/*.json",
     "./src/*": "./src/*",
@@ -28,6 +32,7 @@
     "icon.svg",
     "locale/*.json",
     "lib/index.js",
+    "lib/client.js",
     "cordis.patch.yml",
     "lib/types/**/*.d.ts",
     "lib/types/**/*.d.ts.map",
@@ -37,6 +42,14 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
+      ]
     }
   },
   "engines": {
@@ -44,10 +57,10 @@
     "node": ">=24.22.3"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json && tsdown",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "tsc -p tsconfig.json && tsdown && tsdown --config tsdown.client.config.ts && node scripts/build-client.mjs",
+    "check:dsh-versions": "node scripts/check-dsh-versions.mjs",
     "test": "vitest run",
-    "check:dsh-versions": "node scripts/check-dsh-versions.mjs"
+    "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "@deepseek-ai/dsh-home-paths": ">=0.3.0-rc.4 <0.5.0",
@@ -67,15 +80,25 @@
     "@deepseek-ai/dsh-agent": "0.3.0-rc.4",
     "@deepseek-ai/dsh-agent-loop-testkit": "0.3.0-rc.4",
     "@deepseek-ai/dsh-brand": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-client-locale": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-client-store": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-client-ui-plugin-manager": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-client-ui-primitives": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-client-ui-renderer": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-client-ui-settings": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-client-ui-slots": "0.3.0-rc.4",
     "@deepseek-ai/dsh-fs-local": "0.3.0-rc.4",
     "@deepseek-ai/dsh-llm": "0.3.0-rc.4",
     "@deepseek-ai/dsh-session": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-settings": "0.3.0-rc.4",
     "@deepseek-ai/dsh-skill": "0.3.0-rc.4",
     "@deepseek-ai/dsh-system-prompt": "0.3.0-rc.4",
     "@deepseek-ai/dsh-tool-testkit": "0.3.0-rc.4",
     "@deepseek-ai/dsh-tools": "0.3.0-rc.4",
     "@deepseek-ai/dsh-working-directory": "0.3.0-rc.4",
     "@types/node": "^22.20.1",
+    "@types/react": "^19.0.0",
+    "react": "^19.3.1",
     "tsdown": "^0.22.2",
     "typescript": "^6.0.3",
     "vite": "8.2.2",

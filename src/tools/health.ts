@@ -6,7 +6,7 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import { clampNumber } from '../config.ts'
+import { clampNumber, resolveConfig } from '../config.ts'
 import type { Config } from '../index.ts'
 import { humanSize } from '../paths.ts'
 import { scanHealth } from '../scan.ts'
@@ -128,16 +128,17 @@ export function registerHealthTool(ctx: Context, config: Config): void {
       const requested: HealthScope = args.scope ?? 'all'
       const resolvedRoot = resolveToolRoot(ctx, args.root, exec)
       const projectRoot = resolvedRoot.ok ? resolvedRoot.projectRoot : null
-      const minSizeMB = args.minSizeMB ?? clampNumber(config.healthMinMB, 100, 0, 1_000_000)
+      const values = resolveConfig(config)
+      const minSizeMB = args.minSizeMB ?? clampNumber(values.healthMinMB, 100, 0, 1_000_000)
       const result = await scanHealth({
         projectRoot,
         scope: requested,
         top: args.top,
         minSizeMB,
         budgetMs: 8_000,
-        trashRoot: trashRootOverride(config.trashDir),
+        trashRoot: trashRootOverride(values.trashDir),
       })
-      const pruned = await pruneFallbackTrash(trashRootOverride(config.trashDir), clampNumber(config.trashRetentionDays, 30, 0, 3_650))
+      const pruned = await pruneFallbackTrash(trashRootOverride(values.trashDir), clampNumber(values.trashRetentionDays, 30, 0, 3_650))
       writeState({ lastHealthAt: Date.now() })
       return {
         scope: requested,

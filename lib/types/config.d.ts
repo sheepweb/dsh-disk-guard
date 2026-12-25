@@ -2,6 +2,31 @@
  * Config value helpers shared by the tools and the interception pipeline.
  * @module @deepseek-ai/dsh-disk-guard/config
  */
+import type { Config } from './index.ts';
+/**
+ * Plain values of every Config field, captured once per operation. The Host
+ * passes volatile references to `apply`; this snapshot is what one tool call
+ * or one interception reads, so a settings change never tears a decision.
+ */
+export interface GuardConfig {
+    guardWrite: boolean;
+    guardShell: boolean;
+    guardDelete: boolean;
+    deleteAllowTemp: boolean;
+    deleteAllowRoots: string;
+    draftDir: string;
+    extraAllowed: string;
+    healthEveryDays: number;
+    healthMinMB: number;
+    trashDir: string;
+    trashRetentionDays: number;
+}
+/**
+ * Resolve every Config field into plain values.
+ * @param config - plugin config as `apply` received it.
+ * @returns the resolved values.
+ */
+export declare function resolveConfig(config: Config): GuardConfig;
 /**
  * Split a configured path list on newlines and semicolons.
  * @param raw - configured text.

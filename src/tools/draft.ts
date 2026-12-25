@@ -6,7 +6,7 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool, ToolContextUnavailableError } from '@deepseek-ai/dsh-tools'
-import { draftDirFellBack, draftName } from '../config.ts'
+import { draftDirFellBack, draftName, resolveConfig } from '../config.ts'
 import type { Config } from '../index.ts'
 import { draftDir, ensureDir, exists, humanSize, measure } from '../paths.ts'
 import { requireRoot } from './common.ts'
@@ -55,13 +55,14 @@ export function registerDraftTool(ctx: Context, config: Config): void {
     },
     async execute(args, exec) {
       const projectRoot = requireRoot(ctx, args.root, exec)
-      const draft = draftDir(projectRoot, draftName(config.draftDir))
+      const values = resolveConfig(config)
+      const draft = draftDir(projectRoot, draftName(values.draftDir))
       if (!draft.ok) throw new ToolContextUnavailableError(draft.error)
       if (args.create !== false) ensureDir(draft.dir)
       const present = exists(draft.dir)
       const measured = present ? await measure(draft.dir, { deadline: Date.now() + 2_000 }) : { bytes: 0, files: 0 }
-      const warning = draftDirFellBack(config.draftDir)
-        ? `配置的 draftDir「${(config.draftDir ?? '').trim()}」无效（须为项目内的相对路径），已退回默认 Temp/draft。`
+      const warning = draftDirFellBack(values.draftDir)
+        ? `配置的 draftDir「${values.draftDir.trim()}」无效（须为项目内的相对路径），已退回默认 Temp/draft。`
         : ''
       return { draft: draft.dir, relative: draft.relative, exists: present, bytes: measured.bytes, files: measured.files, warning }
     },

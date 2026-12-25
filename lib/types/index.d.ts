@@ -6,7 +6,7 @@
  * `disk-guard` skill. Opt-in bundle; every default lives in the Config schema.
  * @module @deepseek-ai/dsh-disk-guard
  */
-import type { Context } from '@deepseek-ai/cordis';
+import type { Context, Volatile } from '@deepseek-ai/cordis';
 import z from '@deepseek-ai/schemastery';
 /** Cordis plugin name. */
 export declare const name = "disk-guard";
@@ -17,30 +17,44 @@ export declare const inject: string[];
  */
 export interface Config {
     /** Reject file-tool writes whose target is outside the project or inside a junk directory (default true). */
-    guardWrite?: boolean;
+    guardWrite?: Volatile<boolean>;
     /** Reject shell commands whose obvious write targets leave the project (default true). */
-    guardShell?: boolean;
+    guardShell?: Volatile<boolean>;
     /** Reject direct deletions outside the project Temp, the draft folder, and deleteAllowRoots (default true). */
-    guardDelete?: boolean;
+    guardDelete?: Volatile<boolean>;
     /** Allow direct deletion inside the project Temp and draft folder (default true). */
-    deleteAllowTemp?: boolean;
+    deleteAllowTemp?: Volatile<boolean>;
     /** Extra roots where direct deletion is allowed: one absolute path per line, or separated by semicolons. */
-    deleteAllowRoots?: string;
+    deleteAllowRoots?: Volatile<string>;
     /** Draft folder relative to the project root (default `Temp/draft`). */
-    draftDir?: string;
+    draftDir?: Volatile<string>;
     /** Extra roots where writes are allowed: one absolute path per line, or separated by semicolons. */
-    extraAllowed?: string;
+    extraAllowed?: Volatile<string>;
     /** Health checkup interval in days (1–365, default 30). */
-    healthEveryDays?: number;
+    healthEveryDays?: Volatile<number>;
     /** Minimum directory size the health check reports, in MB (default 100). */
-    healthMinMB?: number;
+    healthMinMB?: Volatile<number>;
     /** Fallback trash directory used when the platform trash is unavailable; empty selects `$DSH_HOME/data/disk-guard/trash`. */
-    trashDir?: string;
+    trashDir?: Volatile<string>;
     /** Days a fallback-trash batch is kept before a health run removes it; 0 keeps batches forever (default 30). */
+    trashRetentionDays?: Volatile<number>;
+}
+/** Input shape of {@link Config}: the plain values a profile patch writes. */
+export interface ConfigInput {
+    guardWrite?: boolean;
+    guardShell?: boolean;
+    guardDelete?: boolean;
+    deleteAllowTemp?: boolean;
+    deleteAllowRoots?: string;
+    draftDir?: string;
+    extraAllowed?: string;
+    healthEveryDays?: number;
+    healthMinMB?: number;
+    trashDir?: string;
     trashRetentionDays?: number;
 }
-/** Schemastery schema for {@link Config}. */
-export declare const Config: z<Config>;
+/** Schemastery schema for {@link Config}; volatile fields are live settings. */
+export declare const Config: z<ConfigInput, Config>;
 /**
  * Mount the disk guard: tools, interception, prompt contributions, and the skill.
  * @param ctx - plugin context.

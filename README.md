@@ -19,6 +19,8 @@ It ships as one optional bundle: nine tools, a system-prompt rule section, a per
 
 Open **Settings → Plugins**, find **Disk Guard**, and turn it on. DSHU ships the bundle but leaves it off by default.
 
+The row has its own settings page: open the bundle's detail page and choose **Configure** on the disk-guard row. Every Config field is a volatile setting, so a saved change applies live without a reload.
+
 ### Any DSH profile, from GitHub
 
 ```sh
@@ -34,7 +36,7 @@ The repository ships the built `lib/index.js` alongside `src`, so the install ru
   name: '@deepseek-ai/dsh-disk-guard'
 ```
 
-Nothing else needs wiring: the plugin injects `tools`, `systemPrompt`, and `workingDirectory`, and the Config schema supplies every default.
+Nothing else needs wiring: the plugin injects `tools`, `systemPrompt`, and `workingDirectory`, and the Config schema supplies every default. Every field is volatile: edit it on the row's settings page, or write it in the profile patch.
 
 ## Tools
 
@@ -99,7 +101,6 @@ Upstream DSH renamed the tool-call target field to `exec.host`; DSHU keeps `exec
 ## Limitations
 
 - **Static heuristics only** — shell parsing recognizes common deletion and write forms, including nested shells (`sh -c`, `pwsh -Command`, `cmd /c`), `xargs`, `find -exec`, and interpreter one-liners that call a delete API; an unfamiliar command shape still passes through, and the sandbox and approval layers remain the enforcing boundary.
-- **No settings page yet** — configuration is edited through the profile patch.
 - **No host notification** — the periodic checkup is a prompt-context reminder rather than a system notification.
 - **Remote environments with a reported working directory** — when the environment target names a `cwd`, paths under it count as the project root and the remote system and media directories are refused; without a reported directory only junk rules apply.
 - **Windows trash without PowerShell** — the Recycle Bin is written directly (`$I`/`$R` entries) when PowerShell or the VisualBasic file API is unavailable; when the Recycle Bin cannot be written the path lands in the fallback trash directory.
@@ -116,7 +117,7 @@ pnpm run build
 pnpm run check:dsh-versions   # official 0.3.0-rc.4, 0.3.0-rc.5, 0.4.0-alpha.1
 ```
 
-`lib/` is committed so that git installs need no build step. After changing `src/`, run `pnpm run build` and commit `lib/` together with the source.
+`lib/` is committed so that git installs need no build step. After changing `src/`, run `pnpm run build` and commit `lib/` together with the source. The build emits two bundles: `lib/index.js` for the Host and `lib/client.js` for the browser half (the row's settings page), the latter wrapped as a lazy-CJS factory for the page's module loader.
 
 The plugin entry is [`src/index.ts`](src/index.ts); it exports only `name`, `inject`, `Config`, and `apply`. Everything registered in `apply` lives on the plugin fiber and disappears on reload.
 
@@ -133,6 +134,7 @@ The plugin entry is [`src/index.ts`](src/index.ts); it exports only `name`, `inj
 | [`src/state.ts`](src/state.ts) | Checkup state file and due verdict. |
 | [`src/skills.ts`](src/skills.ts) | The merged `disk-guard` skill. |
 | [`src/tools/`](src/tools/) | The nine `defineTool` registrations. |
+| [`src/client/`](src/client/) | The browser half: `DiskGuardCard` and the staged form registered into `plugins.row.config`. |
 
 ## License
 

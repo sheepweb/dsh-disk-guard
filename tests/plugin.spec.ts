@@ -30,7 +30,7 @@ afterEach(async () => {
   for (const cleanup of cleanups.splice(0)) await cleanup()
 })
 
-async function setup(config: diskGuard.Config = {}): Promise<Fixture> {
+async function setup(config: diskGuard.ConfigInput = {}): Promise<Fixture> {
   const scratch = await mkdtemp(path.join(tmpdir(), 'dsh-disk-guard-plugin-'))
   const project = path.join(scratch, 'project')
   await mkdir(project, { recursive: true })

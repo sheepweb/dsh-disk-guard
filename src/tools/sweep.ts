@@ -6,7 +6,7 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool, ToolArgsError } from '@deepseek-ai/dsh-tools'
-import { draftName } from '../config.ts'
+import { draftName, resolveConfig } from '../config.ts'
 import type { Config } from '../index.ts'
 import { humanSize, resolvePath } from '../paths.ts'
 import { SWEEP_KINDS, scanSweep } from '../scan.ts'
@@ -108,10 +108,11 @@ export function registerSweepTool(ctx: Context, config: Config): void {
     },
     async execute(args, exec) {
       const root = requireRoot(ctx, args.root, exec)
+      const values = resolveConfig(config)
       const include = Array.isArray(args.include)
         ? args.include.filter(kind => (SWEEP_KINDS as readonly string[]).includes(kind))
         : [...SWEEP_KINDS]
-      const scan = await scanSweep(root, { include, draftName: draftName(config.draftDir) })
+      const scan = await scanSweep(root, { include, draftName: draftName(values.draftDir) })
       const apply = args.apply === true
       if (!apply) {
         return {
@@ -140,7 +141,7 @@ export function registerSweepTool(ctx: Context, config: Config): void {
       const skipped = chosen.filter(item => !item.safe && args.includeUnsafe !== true)
       const targets = picked.map(item => item.path)
       const trashed = targets.length > 0
-        ? await toTrash(targets.slice(0, MAX_TRASH_BATCH), { trashRoot: trashRootOverride(config.trashDir) })
+        ? await toTrash(targets.slice(0, MAX_TRASH_BATCH), { trashRoot: trashRootOverride(values.trashDir) })
         : []
       const failed = trashed.filter(item => !item.ok).map(item => item.path)
       return {
