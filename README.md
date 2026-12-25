@@ -38,6 +38,14 @@ The repository ships the built `lib/index.js` alongside `src`, so the install ru
 
 Nothing else needs wiring: the plugin injects `tools`, `systemPrompt`, and `workingDirectory`, and the Config schema supplies every default. Every field is volatile: edit it on the row's settings page, or write it in the profile patch.
 
+### Updating
+
+A GitHub install is a pnpm Git dependency locked to the commit resolved when it was installed. The Plugins page lists versions and offers a one-click update only for registry packages (Git specs pinned to a full commit can update too, but that entry lives in the optional plugin-market tab), so a plain GitHub install is refreshed by uninstalling and installing again. Shorter paths:
+
+- **Local checkout (development).** Install the working copy once — `dsh plugin add link:/path/to/dsh-disk-guard`, or the absolute path in the install dialog. pnpm symlinks the package, so `pnpm run build` plus an app restart (or an HMR reload) applies the change; no reinstall after that.
+- **In place from the profile.** With the app closed, run `pnpm --dir <profile> update @deepseek-ai/dsh-disk-guard` (or `pnpm add github:sheepweb/dsh-disk-guard`). pnpm re-resolves the Git specifier to the latest commit and rewrites the lockfile without removing the package.
+- **Publish to npm.** A registry install is listed with its versions, and **Update to x.y.z** runs the host's update flow (remove, install, roll back on failure) in one click.
+
 ## Tools
 
 | Tool | Purpose |

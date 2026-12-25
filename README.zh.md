@@ -38,6 +38,14 @@ dsh plugin add github:sheepweb/dsh-disk-guard
 
 其余无需接线：插件注入 `tools`、`systemPrompt` 与 `workingDirectory`，Config schema 提供全部默认值。每个字段都是 volatile 设置：可以在该行的设置页里改，也可以在 profile patch 里写。
 
+### 更新插件
+
+从 GitHub 安装时，它是一条 pnpm Git 依赖，锁在安装那一刻解析出的 commit 上。插件页只给 registry 包列出可用版本并提供一键更新（钉死完整 commit 的 Git spec 也能更新，但入口在可选的插件市场页里），所以普通的 GitHub 安装要更新只能卸载再装。三种更省事的做法：
+
+- **本地检出（开发/自用）**：装一次工作副本即可 —— `dsh plugin add link:/path/to/dsh-disk-guard`，或在安装框里填绝对路径。pnpm 会给它建符号链接，之后 `pnpm run build` 加重启应用（或 HMR 重载）就生效，不必再重装。
+- **在 profile 里原地更新**：关掉应用后执行 `pnpm --dir <profile> update @deepseek-ai/dsh-disk-guard`（或 `pnpm add github:sheepweb/dsh-disk-guard`）。pnpm 会重新解析 Git spec 到最新 commit 并改写 lockfile，不需要先卸载。
+- **发布到 npm**：registry 安装会在插件页列出各版本，**更新到 x.y.z** 一键走宿主的更新流程（先卸载、再安装，失败回滚）。
+
 ## 工具
 
 | 工具 | 用途 |
