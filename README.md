@@ -89,7 +89,7 @@ The two EnsoCode plugins this package merges named two settings differently: fil
 | Runtime | Versions | Notes |
 | --- | --- | --- |
 | Official DSH | `0.3.0-rc.4`, `0.3.0-rc.5`, `0.4.0-alpha.1` | Peer range `>=0.3.0-rc.4 <0.5.0`; cordis `^4.2.1` or `^4.2.2-alpha.3`. |
-| DSHU fork (`deepseek-harness-uncensored`) | `0.3.0-rc.4` | Ships as an optional bundle. |
+| DSHU fork (`deepseek-harness-uncensored`) | `0.3.0-rc.5` | Kernel `0.3.0-rc.5`; install with `dsh plugin add`. |
 
 Upstream DSH renamed the tool-call target field to `exec.host`; DSHU keeps `exec.environment`. The guard reads whichever field the host sets, so a call bound to a remote environment is detected on both runtimes. `pnpm run check:dsh-versions` typechecks and tests this package against each official tag.
 

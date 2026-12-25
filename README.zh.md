@@ -89,7 +89,7 @@ dsh plugin add github:sheepweb/dsh-disk-guard
 | 运行时 | 版本 | 说明 |
 | --- | --- | --- |
 | 官方 DSH | `0.3.0-rc.4`、`0.3.0-rc.5`、`0.4.0-alpha.1` | peer 范围 `>=0.3.0-rc.4 <0.5.0`；cordis `^4.2.1` 或 `^4.2.2-alpha.3`。 |
-| DSHU 分支（`deepseek-harness-uncensored`） | `0.3.0-rc.4` | 作为可选组合包随附。 |
+| DSHU 分支（`deepseek-harness-uncensored`） | `0.3.0-rc.5` | 内核 `0.3.0-rc.5`；用 `dsh plugin add` 安装。 |
 
 上游 DSH 把工具调用的目标字段改名为 `exec.host`，DSHU 保留 `exec.environment`。guard 读取宿主实际设置的那个字段，因此在两种运行时都能识别远端环境的调用。`pnpm run check:dsh-versions` 会对每个官方 tag 做类型检查与测试。
 
