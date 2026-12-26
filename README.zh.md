@@ -148,3 +148,7 @@ pnpm run check:dsh-versions   # 官方 0.3.0-rc.4、0.3.0-rc.5、0.4.0-alpha.1
 ## 许可
 
 MIT
+
+## 友情链接
+
+- [LINUX DO](https://linux.do)

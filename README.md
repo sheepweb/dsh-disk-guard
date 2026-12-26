@@ -148,3 +148,7 @@ The plugin entry is [`src/index.ts`](src/index.ts); it exports only `name`, `inj
 ## License
 
 MIT
+
+## Links
+
+- [LINUX DO](https://linux.do)
